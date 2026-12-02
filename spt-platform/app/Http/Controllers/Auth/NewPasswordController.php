@@ -63,7 +63,7 @@ class NewPasswordController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'email' => [trans($status)],
+            'email' => ['This password reset link is invalid or has expired. Please request a new one.'],
         ]);
     }
 }

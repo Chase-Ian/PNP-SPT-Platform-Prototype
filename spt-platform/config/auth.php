@@ -99,6 +99,10 @@ return [
         ],
     ],
 
+        'verification' => [
+        'expire' => env('AUTH_VERIFICATION_EXPIRE', 5),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Password Confirmation Timeout
