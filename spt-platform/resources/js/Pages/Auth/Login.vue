@@ -2,7 +2,7 @@
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Eye, EyeOff } from 'lucide-vue-next';
 
 defineProps({
@@ -17,6 +17,10 @@ const form = useForm({
     password: '',
     remember: false,
 });
+
+// A failed sign-in or lockout is reported on `email`, but it concerns both
+// fields, so mark both as invalid and show the message once.
+const loginError = computed(() => form.errors.email || form.errors.password);
 
 const submit = () => {
     form.post(route('login'), {
@@ -38,8 +42,7 @@ const submit = () => {
                 <label for="email" class="label">Email address</label>
                 <input id="email" v-model="form.email" type="email" class="field" placeholder="name@pnp.gov.ph"
                     autocomplete="username" required autofocus
-                    :aria-invalid="form.errors.email ? 'true' : undefined" aria-describedby="email-error" />
-                <InputError id="email-error" class="mt-1.5" :message="form.errors.email" />
+                    :aria-invalid="loginError ? 'true' : undefined" aria-describedby="login-error" />
             </div>
 
             <div>
@@ -50,7 +53,7 @@ const submit = () => {
                 <div class="relative">
                     <input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'" class="field pr-12"
                         autocomplete="current-password" required
-                        :aria-invalid="form.errors.password ? 'true' : undefined" aria-describedby="password-error" />
+                        :aria-invalid="loginError ? 'true' : undefined" aria-describedby="login-error" />
                     <button type="button" class="btn-icon absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2"
                         :aria-label="showPassword ? 'Hide password' : 'Show password'" :aria-pressed="showPassword"
                         :title="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
@@ -58,7 +61,7 @@ const submit = () => {
                         <Eye v-else :size="18" aria-hidden="true" />
                     </button>
                 </div>
-                <InputError id="password-error" class="mt-1.5" :message="form.errors.password" />
+                <InputError id="login-error" class="mt-1.5" :message="loginError" />
             </div>
 
             <button type="submit" :disabled="form.processing" class="btn btn-primary h-11 w-full">
