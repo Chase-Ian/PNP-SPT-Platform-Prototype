@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'retrieval' => [
+        'score_threshold' => 0.25,
+    ],
     'templates' => [
         'en' => [
             'decline' => "I can only help with the content of this module: :module. I can't help with those requests here. Would you like me to explain :topic instead?",
@@ -17,6 +20,8 @@ return [
             'thanks' => "You're welcome. I'm here to help with the lesson.",
             'language' => 'Yes, I can explain the lesson in Filipino. Would you like to start with :lesson?',
             'help' => 'I can explain, summarize, and give examples from :lesson.',
+            'not_found' => "I couldn't find that information in your unlocked lessons.",
+            'source' => 'Source: :title',
         ],
         'tl' => [
             'decline' => 'Makakatulong lang ako sa nilalaman ng module na ito: :module. Hindi ko matutulungan ang mga kahilingang iyon dito. Gusto mo bang ipaliwanag ko na lang ang :topic?',
@@ -33,6 +38,8 @@ return [
             'thanks' => 'Walang anuman! Andito ako para tulungan kang maunawaan ang lesson.',
             'language' => 'Oo, marunong akong magpaliwanag sa Filipino. Gusto mo bang magsimula sa :lesson?',
             'help' => 'Makatutulong ako sa pagpapaliwanag, pagbuod, at pagbibigay ng halimbawa tungkol sa :lesson.',
+            'not_found' => 'Hindi ko nakita ang impormasyong iyon sa mga na-unlock mong lesson.',
+            'source' => 'Sanggunian: :title',
         ],
     ],
 ];

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\LessonChunkRetriever;
+use App\Services\KeywordLessonChunkRetriever;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\URL;
@@ -15,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LessonChunkRetriever::class, KeywordLessonChunkRetriever::class);
     }
 
     /**
