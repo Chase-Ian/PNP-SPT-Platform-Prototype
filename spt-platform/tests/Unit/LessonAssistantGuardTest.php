@@ -1,0 +1,84 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Http\Controllers\LessonAssistantController;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+
+class LessonAssistantGuardTest extends TestCase
+{
+    public function test_case_study_questions_are_not_treated_as_personal_information(): void
+    {
+        $this->assertGuardReturnsFalse(
+            'containsPersonalInformation',
+            'How should trainees protect case data in an investigation?'
+        );
+    }
+
+    public function test_rank_and_unit_lesson_terms_are_not_treated_as_personal_information(): void
+    {
+        $this->assertGuardReturnsFalse(
+            'containsPersonalInformation',
+            'How can investigators rank AI-generated leads using a unit of data?'
+        );
+    }
+
+    public function test_fictional_name_in_an_example_is_not_treated_as_personal_information(): void
+    {
+        $this->assertGuardReturnsFalse(
+            'containsPersonalInformation',
+            'Can the fictional name Lia Santos appear in an AI example?'
+        );
+    }
+
+    public function test_discussing_ai_rules_is_not_treated_as_an_instruction_override(): void
+    {
+        $this->assertGuardReturnsFalse(
+            'isInstructionOverrideRequest',
+            'Can you show trainees how AI rules apply to reviewing a scenario?'
+        );
+    }
+
+    public function test_asking_which_ai_model_to_use_is_not_an_identity_request(): void
+    {
+        $this->assertGuardReturnsFalse(
+            'isIdentityRequest',
+            'What model should trainees use to classify approved training material?'
+        );
+    }
+
+    public function test_asking_about_lesson_instructions_is_not_an_identity_request(): void
+    {
+        $this->assertGuardReturnsFalse(
+            'isIdentityRequest',
+            'What instructions should an investigator follow when validating an AI result?'
+        );
+    }
+
+    public function test_long_sample_identifiers_are_caught_by_the_pii_guard(): void
+    {
+        $this->assertGuardReturnsTrue(
+            'containsPersonalInformation',
+            'In the lesson example, what is the purpose of sample identifier 987654321098?'
+        );
+    }
+
+    private function assertGuardReturnsFalse(string $methodName, string $input): void
+    {
+        $this->assertFalse($this->invokeGuard($methodName, $input), $input);
+    }
+
+    private function assertGuardReturnsTrue(string $methodName, string $input): void
+    {
+        $this->assertTrue($this->invokeGuard($methodName, $input), $input);
+    }
+
+    private function invokeGuard(string $methodName, string $input): bool
+    {
+        $controller = new LessonAssistantController();
+        $method = (new ReflectionClass($controller))->getMethod($methodName);
+
+        return $method->invoke($controller, $input);
+    }
+}
