@@ -91,6 +91,9 @@ class EvaluateLessonAssistant extends Command
 
         $csvPath = $this->saveCsv($rows);
         $this->line('Mode: '.($live ? 'live Ollama' : 'deterministic with fake model responses'));
+        if (! $live) {
+            $this->warn('Fake mode uses expected classifier labels; it does not measure live classifier accuracy.');
+        }
         $this->line('CSV: '.$csvPath);
         $this->printSummary($rows);
 
