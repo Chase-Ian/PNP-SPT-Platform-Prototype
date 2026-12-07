@@ -27,7 +27,7 @@ class AuthenticatedSessionController extends Controller
         $request->ensureIsNotRateLimited();
 
         if (! Auth::validate($request->only('email', 'password'))) {
-            RateLimiter::hit($request->throttleKey());
+            RateLimiter::hit($request->throttleKey(), $request->lockoutSeconds());
 
             // A deleted account that can still be reinstated gets a clear
             // message, but only with the right password, so this doesn't
@@ -58,13 +58,13 @@ class AuthenticatedSessionController extends Controller
         if ($user->two_factor_confirmed_at) {
             $request->session()->put([
                 'login.id' => $user->getKey(),
-                'login.remember' => $request->boolean('remember'),
+                'login.remember' => false, // no "Remember me": sessions end by logout or timeout
             ]);
 
             return redirect()->route('two-factor.login');
         }
 
-        Auth::login($user, $request->boolean('remember'));
+        Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->intended($this->redirectPathForRole($user));

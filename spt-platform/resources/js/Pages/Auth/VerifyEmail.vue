@@ -8,6 +8,11 @@ const props = defineProps({
     status: {
         type: String,
     },
+    // How long the emailed link works (config auth.verification.expire).
+    expiresInMinutes: {
+        type: Number,
+        default: 5,
+    },
 });
 
 const form = useForm({});
@@ -30,6 +35,11 @@ const verificationLinkSent = computed(
             email address by clicking on the link we just emailed to you? If you
             didn't receive the email, we will gladly send you another.
         </div>
+
+        <p class="mb-4 text-sm font-medium text-slate-800">
+            The link expires in {{ expiresInMinutes }} minutes. If it has expired, choose
+            "Resend Verification Email" to get a new one.
+        </p>
 
         <div
             class="mb-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800"

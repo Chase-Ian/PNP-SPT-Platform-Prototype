@@ -55,7 +55,7 @@ const twoFactorText = computed(() => ({
                 </tr>
                 <tr>
                     <td>Sign-in and security</td>
-                    <td>Your password (stored only as a one-way hash), multi-factor authentication (MFA) secret (encrypted), email verification status, account lock status, and failed sign-in counters (kept for about a minute)</td>
+                    <td>Your password (stored only as a one-way hash), multi-factor authentication (MFA) secret (encrypted), email verification status, account lock status, and failed sign-in counters (kept for a few minutes)</td>
                     <td>You and the Platform</td>
                 </tr>
                 <tr>
@@ -165,8 +165,8 @@ const twoFactorText = computed(() => ({
                 </tr>
                 <tr><td>Agreement records</td><td>While your account exists</td></tr>
                 <tr><td>Deleted accounts</td><td>Kept for {{ deletedAccountDays }} days so an Administrator can reinstate them, then erased</td></tr>
-                <tr><td>Signed-in sessions</td><td>Until you sign out, or after 2 hours without activity. "Remember me" keeps you signed in longer on that device.</td></tr>
-                <<tr><td>Links sent by email</td><td>Verification links expire after 5 minutes; password reset links after 60 minutes; MFA reset links after 30 minutes</td></tr>
+                <tr><td>Signed-in sessions</td><td>Until you sign out, or after 2 hours without activity.</td></tr>
+                <tr><td>Links sent by email</td><td>Verification links expire after 5 minutes; password reset links after 60 minutes; MFA reset links after 30 minutes</td></tr>
                 <tr><td>Server logs</td><td><mark class="legal-todo">[retention period]</mark></td></tr>
                 <tr><td>Backups</td><td><mark class="legal-todo">[backup retention period]</mark></td></tr>
             </tbody>
@@ -223,7 +223,6 @@ const twoFactorText = computed(() => ({
             <tbody>
                 <tr><td>Session cookie</td><td>Keeps you signed in during a visit</td></tr>
                 <tr><td>XSRF-TOKEN</td><td>Protects forms against cross-site request forgery</td></tr>
-                <tr><td>remember_web_…</td><td>Keeps you signed in on that device if you tick "Remember me"</td></tr>
             </tbody>
         </table>
         <p>We do not use advertising or analytics cookies.</p>

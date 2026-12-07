@@ -15,7 +15,6 @@ const showPassword = ref(false);
 const form = useForm({
     email: '',
     password: '',
-    remember: false,
 });
 
 // A failed sign-in or lockout is reported on `email`, but it concerns both

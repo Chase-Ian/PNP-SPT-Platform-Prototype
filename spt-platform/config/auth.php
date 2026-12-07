@@ -99,8 +99,8 @@ return [
         ],
     ],
 
-        'verification' => [
-        'expire' => env('AUTH_VERIFICATION_EXPIRE', 5),
+    'verification' => [
+        'expire' => (int) env('AUTH_VERIFICATION_EXPIRE', 5),
     ],
 
     /*

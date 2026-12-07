@@ -7,6 +7,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Tests\TestCase;
 
 class EmailVerificationTest extends TestCase
@@ -54,6 +55,20 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user)->get($verificationUrl);
 
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_the_verification_email_and_page_say_the_link_lasts_five_minutes(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $mail = (new VerifyEmail)->toMail($user);
+        $this->assertContains(
+            'This link expires in 5 minutes. If it has expired, sign in and choose "Resend Verification Email" to get a new one.',
+            $mail->outroLines
+        );
+
+        $this->actingAs($user)->get('/verify-email')
+            ->assertInertia(fn ($page) => $page->component('Auth/VerifyEmail')->where('expiresInMinutes', 5));
     }
 
     public function test_expired_verification_link_is_rejected(): void

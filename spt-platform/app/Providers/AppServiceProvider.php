@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
@@ -51,6 +52,21 @@ class AppServiceProvider extends ServiceProvider
                 ->action('Reset Password', $url)
                 ->line('This link expires in 60 minutes.')
                 ->line('If you did not request a password reset, no action is needed. Your password will not change.')
+                ->salutation('PNP SPT Platform');
+        });
+
+        // 5. Verification email: says how long the link lasts
+        // (config auth.verification.expire).
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url) {
+            $minutes = (int) config('auth.verification.expire', 5);
+
+            return (new MailMessage)
+                ->subject('Verify your SPT Platform email address')
+                ->greeting("Hello {$notifiable->first_name},")
+                ->line('Please confirm your email address to finish setting up your PNP SPT Platform account.')
+                ->action('Verify Email Address', $url)
+                ->line("This link expires in {$minutes} minutes. If it has expired, sign in and choose \"Resend Verification Email\" to get a new one.")
+                ->line('If you did not create an account, no action is needed.')
                 ->salutation('PNP SPT Platform');
         });
     }

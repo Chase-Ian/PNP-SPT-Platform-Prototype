@@ -40,6 +40,14 @@ return [
     ))),
 
     /*
+    | Failed sign-ins: after 5 wrong passwords for the same email and IP
+    | address, sign-in is refused for this many minutes (counted from the
+    | first failed try).
+    */
+
+    'login_lockout_minutes' => (int) env('LOGIN_LOCKOUT_MINUTES', 3),
+
+    /*
     | Minutes an emailed "lost my authenticator" link stays valid.
     */
 
