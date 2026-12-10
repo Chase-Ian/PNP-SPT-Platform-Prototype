@@ -20,6 +20,7 @@ class KeywordLessonChunkRetriever implements LessonChunkRetriever
     ];
 
     private const SYNONYMS = [
+        'ai' => ['artificial', 'intelligence'],
         'gawain' => ['task', 'tasks'],
         'gawin' => ['perform', 'tasks'],
         'iisip' => ['think', 'thinking'],

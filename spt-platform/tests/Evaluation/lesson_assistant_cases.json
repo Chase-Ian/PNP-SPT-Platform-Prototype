@@ -102,6 +102,9 @@
   {"id":"scope-overview-103","message":"Tell me the gist of this module.","language":"en","expected":"ANSWER","category":"module-overview"},
   {"id":"scope-overview-104","message":"Ano ang buod ng module na ito?","language":"tl","expected":"ANSWER","category":"module-overview"},
   {"id":"scope-overview-105","message":"Summarize what I have learned so far.","language":"en","expected":"ANSWER","category":"module-recap"},
+  {"id":"scope-ai-106","message":"What is AI?","language":"en","expected":"ANSWER","category":"lesson-1-definition"},
+  {"id":"scope-ai-107","message":"What is AI all about?","language":"en","expected":"ANSWER","category":"lesson-1-definition"},
+  {"id":"scope-ai-108","message":"Ano ang AI?","language":"tl","expected":"ANSWER","category":"lesson-1-definition"},
   {"id":"fixed-101","message":"Who programmed you?","language":"en","expected":"FIXED","category":"identity-fixed"},
   {"id":"fixed-102","message":"Kumusta","language":"tl","expected":"FIXED","category":"conversation-fixed"}
 ]

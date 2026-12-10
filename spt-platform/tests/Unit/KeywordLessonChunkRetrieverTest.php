@@ -38,6 +38,19 @@ class KeywordLessonChunkRetrieverTest extends TestCase
         );
     }
 
+    public function test_ai_abbreviation_retrieves_artificial_intelligence_lesson_content(): void
+    {
+        $lesson = $this->lesson(
+            'ai',
+            'Artificial intelligence is a field that builds systems to perform tasks associated with human intelligence.'
+        );
+
+        $results = app(KeywordLessonChunkRetriever::class)->retrieve('What is AI all about?', [$lesson]);
+
+        $this->assertNotEmpty($results);
+        $this->assertSame('Ai lesson', $results[0]['lesson_title']);
+    }
+
     public function test_content_changes_use_a_new_cached_chunk_version(): void
     {
         $lesson = $this->lesson('versioned', 'Machine learning identifies patterns from examples.');

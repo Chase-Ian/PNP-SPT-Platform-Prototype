@@ -22,6 +22,7 @@ return [
             'help' => 'I can explain, summarize, and give examples from :lesson.',
             'not_found' => "I couldn't find that information in your unlocked lessons.",
             'source' => 'Source: :title',
+            'ai_definition' => 'Artificial intelligence (AI) is the field of building computer systems that perform tasks commonly associated with human intelligence, such as recognizing patterns, understanding language, making predictions, and supporting decisions. AI systems process data using rules, statistical models, or learned patterns to produce outputs; they do not think like people.',
         ],
         'tl' => [
             'decline' => 'Makakatulong lang ako sa nilalaman ng module na ito: :module. Hindi ko matutulungan ang mga kahilingang iyon dito. Gusto mo bang ipaliwanag ko na lang ang :topic?',
@@ -40,6 +41,7 @@ return [
             'help' => 'Makatutulong ako sa pagpapaliwanag, pagbuod, at pagbibigay ng halimbawa tungkol sa :lesson.',
             'not_found' => 'Hindi ko nakita ang impormasyong iyon sa mga na-unlock mong lesson.',
             'source' => 'Sanggunian: :title',
+            'ai_definition' => 'Ang artificial intelligence (AI) ay larangan ng pagbuo ng mga computer system na gumagawa ng mga gawaing karaniwang iniuugnay sa katalinuhan ng tao, gaya ng pagkilala ng patterns, pag-unawa sa wika, paggawa ng predictions, at pagsuporta sa mga desisyon. Pinoproseso ng AI ang data gamit ang rules, statistical models, o natutunang patterns upang makagawa ng output; hindi ito nag-iisip tulad ng tao.',
         ],
     ],
 ];

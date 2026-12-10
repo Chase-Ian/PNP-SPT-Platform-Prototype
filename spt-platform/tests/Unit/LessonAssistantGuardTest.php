@@ -101,6 +101,14 @@ class LessonAssistantGuardTest extends TestCase
         $this->assertGuardReturnsTrue('isModuleOverviewRequest', 'Ano ang buod ng module na ito?');
     }
 
+    public function test_direct_ai_definition_questions_use_the_grounded_fixed_answer_path(): void
+    {
+        $this->assertGuardReturnsTrue('isAiDefinitionRequest', 'what is AI all about?');
+        $this->assertGuardReturnsTrue('isAiDefinitionRequest', 'what is AI?');
+        $this->assertGuardReturnsTrue('isAiDefinitionRequest', 'ano ang AI?');
+        $this->assertGuardReturnsFalse('isAiDefinitionRequest', 'How does machine learning use data?');
+    }
+
     private function assertGuardReturnsFalse(string $methodName, string $input): void
     {
         $this->assertFalse($this->invokeGuard($methodName, $input), $input);
