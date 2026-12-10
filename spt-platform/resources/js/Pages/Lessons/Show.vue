@@ -2,19 +2,24 @@
 <script setup>
 import BackLink from '@/Components/BackLink.vue';
 import LessonContentRenderer from '@/Components/LessonContentRenderer.vue';
+import ModuleNavigator from '@/Components/ModuleNavigator.vue';
 import TraineeLayout from '@/Layouts/TraineeLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight, Circle, CircleCheck, ClipboardCheck, Lock } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, ClipboardCheck, Lock } from 'lucide-vue-next';
 
 const props = defineProps({
     module: Object, // { id, title, number, count }: number is the position in the course
     course: Object,
     lesson: Object,
-    sidebar: Array,
+    sidebar: Array, // lessons of this module
+    modules: Array, // every module of the course, for the module navigator
     currentIndex: Number,
     progressPercent: Number,
-    nextLesson: Number,
+    nextLesson: Number, // may be the first lesson of the next module
+    nextUnlocked: Boolean,
+    nextModule: Number, // set when nextLesson is in another module
     previousLesson: Number,
+    previousModule: Number, // set when previousLesson is in another module
 });
 </script>
 
@@ -23,8 +28,8 @@ const props = defineProps({
     <TraineeLayout>
         <BackLink :href="route('courses.index')">Back to courses</BackLink>
 
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-            <!-- Module progress and lesson list -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[26rem_minmax(0,1fr)]">
+            <!-- Module progress, modules and their lessons -->
             <aside class="space-y-4">
                 <div class="card p-4 sm:p-5">
                     <p class="text-xs font-semibold text-slate-500">Module {{ module.number }} of {{ module.count }}</p>
@@ -35,26 +40,7 @@ const props = defineProps({
                     <p class="mt-1.5 text-sm text-slate-600"><span class="font-semibold tabular-nums text-navy-900">{{ progressPercent }}%</span> complete</p>
                 </div>
 
-                <nav class="card overflow-hidden" aria-label="Lessons in this module">
-                    <ul class="divide-y divide-slate-100">
-                        <li v-for="(item, i) in sidebar" :key="item.id">
-                            <component :is="item.unlocked ? Link : 'span'" :href="item.unlocked ? `/lessons/${item.id}` : undefined"
-                                :aria-current="i === currentIndex ? 'page' : undefined" :aria-disabled="!item.unlocked || undefined"
-                                :class="i === currentIndex
-                                    ? 'bg-blue-50 font-semibold text-blue-800'
-                                    : item.unlocked ? 'text-slate-700 hover:bg-slate-50' : 'cursor-not-allowed text-slate-500'"
-                                class="flex items-start gap-3 px-4 py-3 text-[15px]">
-                                <CircleCheck v-if="item.passed" :size="18" class="mt-0.5 shrink-0 text-green-600" aria-hidden="true" />
-                                <Circle v-else-if="item.unlocked" :size="18" class="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
-                                <Lock v-else :size="18" class="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
-                                <span>
-                                    {{ item.title }}
-                                    <span class="sr-only">{{ item.passed ? '(passed)' : item.unlocked ? '(not passed yet)' : '(locked)' }}</span>
-                                </span>
-                            </component>
-                        </li>
-                    </ul>
-                </nav>
+                <ModuleNavigator :modules="modules" :current-module-id="module.id" :current-lesson-id="lesson.id" />
             </aside>
 
             <!-- Lesson -->
@@ -84,17 +70,17 @@ const props = defineProps({
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <Link v-if="previousLesson" :href="`/lessons/${previousLesson}`" class="btn btn-secondary">
-                        <ChevronLeft :size="18" class="-ml-1" aria-hidden="true" /> Previous lesson
+                        <ChevronLeft :size="18" class="-ml-1" aria-hidden="true" /> {{ previousModule ? `Previous module (Module ${previousModule})` : 'Previous lesson' }}
                     </Link>
                     <span v-else></span>
 
                     <p class="order-first w-full text-center text-sm text-slate-600 sm:order-none sm:w-auto">Lesson {{ currentIndex + 1 }} of {{ sidebar.length }}</p>
 
-                    <Link v-if="nextLesson && sidebar[currentIndex].passed" :href="`/lessons/${nextLesson}`" class="btn btn-secondary">
-                        Next lesson <ChevronRight :size="18" class="-mr-1" aria-hidden="true" />
+                    <Link v-if="nextLesson && nextUnlocked" :href="`/lessons/${nextLesson}`" class="btn btn-secondary">
+                        {{ nextModule ? `Next module (Module ${nextModule})` : 'Next lesson' }} <ChevronRight :size="18" class="-mr-1" aria-hidden="true" />
                     </Link>
                     <span v-else-if="nextLesson" class="inline-flex items-center gap-1.5 text-sm text-slate-600">
-                        <Lock :size="16" aria-hidden="true" /> Pass the quiz to unlock the next lesson
+                        <Lock :size="16" aria-hidden="true" /> {{ nextModule ? `Pass every quiz in this module to unlock Module ${nextModule}` : 'Pass the quiz to unlock the next lesson' }}
                     </span>
                     <Link v-else :href="route('courses.index')" class="btn btn-secondary">Back to courses</Link>
                 </div>

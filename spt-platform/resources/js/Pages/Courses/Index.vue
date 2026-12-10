@@ -98,6 +98,7 @@ const tabs = computed(() => [
                             <span :class="STATUS[statusOf(course)].badge" class="badge shrink-0">{{ STATUS[statusOf(course)].label }}</span>
                         </div>
                         <button v-if="course.status === 'enrolled'" type="button" class="btn btn-danger-outline w-full" @click="drop(course)">Drop course</button>
+                        <Link v-else-if="course.status === 'completed' && course.launch_lesson_id" :href="`/lessons/${course.launch_lesson_id}`" class="btn btn-secondary w-full">Review lessons</Link>
                         <button v-else-if="course.status !== 'completed'" type="button" class="btn btn-primary w-full" @click="enroll(course)">Enroll</button>
                     </li>
                 </ul>
@@ -125,6 +126,7 @@ const tabs = computed(() => [
                                 <td><span :class="STATUS[statusOf(course)].badge" class="badge">{{ STATUS[statusOf(course)].label }}</span></td>
                                 <td class="text-right">
                                     <button v-if="course.status === 'enrolled'" type="button" class="btn btn-danger-outline btn-sm" @click="drop(course)">Drop</button>
+                                    <Link v-else-if="course.status === 'completed' && course.launch_lesson_id" :href="`/lessons/${course.launch_lesson_id}`" class="btn btn-secondary btn-sm">Review lessons</Link>
                                     <button v-else-if="course.status !== 'completed'" type="button" class="btn btn-primary btn-sm" @click="enroll(course)">Enroll</button>
                                 </td>
                             </tr>

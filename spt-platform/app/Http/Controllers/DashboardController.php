@@ -23,7 +23,7 @@ class DashboardController extends Controller
             ->pluck('lesson_id')
             ->flip();
 
-        $courses = Course::whereIn('id', $enrollments->keys())->with('lessons')->get();
+        $courses = Course::whereIn('id', $enrollments->keys())->with(['lessons', 'modules'])->get();
         $lessons = $courses->flatMap->lessons;
 
         // A module is complete when it has lessons and every one is passed.
@@ -53,7 +53,8 @@ class DashboardController extends Controller
             ->map(function ($course) use ($passedLessonIds, $passedExamCourseIds) {
                 $total = $course->lessons->count();
                 $done = $course->lessons->filter(fn ($l) => $passedLessonIds->has($l->id))->count();
-                $next = $course->lessons->first(fn ($l) => ! $passedLessonIds->has($l->id));
+                $ordered = $course->lessonsInLearningOrder();
+                $next = $ordered->first(fn ($l) => ! $passedLessonIds->has($l->id));
 
                 return [
                     'id' => $course->id,
@@ -62,7 +63,7 @@ class DashboardController extends Controller
                     'lessons_total' => $total,
                     'lessons_completed' => $done,
                     'progress_percent' => $total > 0 ? (int) round($done / $total * 100) : 0,
-                    'next_lesson_id' => $next?->id ?? $course->lessons->first()?->id,
+                    'next_lesson_id' => $next?->id ?? $ordered->first()?->id,
                     'ready_for_exam' => $total > 0 && $done === $total && ! $passedExamCourseIds->has($course->id),
                 ];
             })

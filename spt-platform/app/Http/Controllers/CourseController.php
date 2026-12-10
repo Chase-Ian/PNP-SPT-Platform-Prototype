@@ -17,7 +17,7 @@ class CourseController extends Controller
 
         $courses = Course::where('is_published', true)
             ->withCount('modules')
-            ->with('lessons.progress')
+            ->with(['lessons.progress', 'modules'])
             ->get()
             ->map(function ($course) use ($user, $enrollments) {
                 $totalLessons = $course->lessons->count();
@@ -29,7 +29,10 @@ class CourseController extends Controller
                 $progressPercent = $totalLessons > 0 ? round(($completedLessons / $totalLessons) * 100) : 0;
                 $allLessonsPassed = $totalLessons > 0 && $completedLessons === $totalLessons;
 
-                $nextLesson = $course->lessons->first(function ($lesson) use ($user) {
+                // First lesson still to pass, module by module (lesson order
+                // restarts in every module).
+                $orderedLessons = $course->lessonsInLearningOrder();
+                $nextLesson = $orderedLessons->first(function ($lesson) use ($user) {
                     return $lesson->progress->where('user_id', $user->id)->where('quiz_passed', true)->isEmpty();
                 });
 
@@ -48,7 +51,7 @@ class CourseController extends Controller
                     'lessons_total' => $totalLessons,
                     'lessons_completed' => $completedLessons,
                     'progress_percent' => $progressPercent,
-                    'launch_lesson_id' => $nextLesson?->id ?? $course->lessons->first()?->id,
+                    'launch_lesson_id' => $nextLesson?->id ?? $orderedLessons->first()?->id,
                     'all_lessons_passed' => $allLessonsPassed,
                     'exam_passed' => $examPassed,
                 ];
