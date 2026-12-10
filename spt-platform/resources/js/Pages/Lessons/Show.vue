@@ -28,7 +28,7 @@ const props = defineProps({
     <TraineeLayout>
         <BackLink :href="route('courses.index')">Back to courses</BackLink>
 
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[26rem_minmax(0,1fr)]">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[30rem_minmax(0,1fr)]">
             <!-- Module progress, modules and their lessons -->
             <aside class="space-y-4">
                 <div class="card p-4 sm:p-5">
