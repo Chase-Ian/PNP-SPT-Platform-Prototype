@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\ExamSettingController as AdminExamSettingControll
 use App\Http\Controllers\Admin\CertificateLogController;
 use App\Http\Controllers\Supervisor\AnalyticsController;
 use App\Http\Controllers\Supervisor\MonitoringController;
+use App\Http\Controllers\Supervisor\ReminderController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\Admin\LessonController;
 use App\Http\Controllers\Admin\StaffController;
@@ -90,6 +91,12 @@ Route::middleware(['auth', 'role:supervisor'])->prefix('supervisor')->group(func
     Route::get('/trainees/{student}', [MonitoringController::class, 'show'])->name('supervisor.trainees.show');
     Route::post('/courses/{course}/archive-results', [MonitoringController::class, 'archive'])->name('supervisor.courses.archive-results');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('supervisor.analytics.index');
+
+    // Reminders for trainees with unfinished courses: send now, or export the list.
+    Route::get('/reminders', [ReminderController::class, 'index'])->name('supervisor.reminders.index');
+    Route::post('/reminders/send', [ReminderController::class, 'send'])->name('supervisor.reminders.send');
+    Route::get('/reminders/export/excel', [ReminderController::class, 'excel'])->name('supervisor.reminders.excel');
+    Route::get('/reminders/export/pdf', [ReminderController::class, 'pdf'])->name('supervisor.reminders.pdf');
 });
 
 // --- Admin routes ---
