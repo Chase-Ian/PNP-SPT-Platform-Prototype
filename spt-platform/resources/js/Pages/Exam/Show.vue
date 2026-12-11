@@ -36,8 +36,14 @@ const unansweredCount = computed(() => {
 
 const secondsRemaining = ref(props.time_limit_minutes * 60);
 let timerInterval = null;
-const minutesDisplay = computed(() => Math.floor(secondsRemaining.value / 60));
-const secondsDisplay = computed(() => String(secondsRemaining.value % 60).padStart(2, '0'));
+// Countdown shown as h:mm:ss, e.g. 2:00:00 for a two-hour exam.
+const clockDisplay = computed(() => {
+    const total = Math.max(0, secondsRemaining.value);
+    const h = Math.floor(total / 3600);
+    const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+    const s = String(total % 60).padStart(2, '0');
+    return `${h}:${m}:${s}`;
+});
 const isLowTime = computed(() => secondsRemaining.value <= 60);
 
 const doSubmit = () => {
@@ -86,7 +92,7 @@ onUnmounted(() => { if (timerInterval) clearInterval(timerInterval); });
                 </p>
                 <p :class="isLowTime ? 'badge-red' : 'badge-slate'" class="badge px-3 py-1 text-sm" role="timer" aria-label="Time remaining">
                     <Clock :size="16" aria-hidden="true" />
-                    <span class="font-mono tabular-nums">{{ minutesDisplay }}:{{ secondsDisplay }}</span>
+                    <span class="font-mono tabular-nums">{{ clockDisplay }}</span>
                     <span class="sr-only">remaining</span>
                 </p>
             </div>
