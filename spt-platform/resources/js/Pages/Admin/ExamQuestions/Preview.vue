@@ -5,6 +5,7 @@ import BackLink from '@/Components/BackLink.vue';
 import MatchingDropdown from '@/Components/MatchingDropdown.vue';
 import { ArrowRight } from 'lucide-vue-next';
 import { Head } from '@inertiajs/vue3';
+import { formatHours } from '@/duration';
 
 const props = defineProps({ course: Object, questions: Array, settings: Object });
 </script>
@@ -27,7 +28,7 @@ const props = defineProps({ course: Object, questions: Array, settings: Object }
                 </div>
                 <div class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-right">
                     <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Time limit</p>
-                    <p class="font-mono text-xl font-semibold tabular-nums text-navy-900">{{ (settings.time_limit_minutes / 60).toFixed(1) }}h</p>
+                    <p class="font-mono text-xl font-semibold tabular-nums text-navy-900">{{ formatHours(settings.time_limit_minutes) }}</p>
                 </div>
             </div>
 

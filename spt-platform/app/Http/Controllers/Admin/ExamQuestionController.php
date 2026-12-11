@@ -29,7 +29,8 @@ class ExamQuestionController extends Controller
     public function updateSettings(Request $request, Course $course)
     {
         $request->validate([
-            'time_limit_minutes' => 'required|integer|min:15|max:480',
+            // Half-hour steps from 30 minutes to 8 hours (matches the admin time picker).
+            'time_limit_minutes' => 'required|integer|min:30|max:480|multiple_of:30',
             'pass_threshold_percent' => 'required|integer|min:1|max:100',
         ]);
 

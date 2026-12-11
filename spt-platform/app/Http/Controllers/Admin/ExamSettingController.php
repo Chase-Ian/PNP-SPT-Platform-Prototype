@@ -33,7 +33,7 @@ class ExamSettingController extends Controller
     public function update(Request $request, Course $course)
     {
         $request->validate([
-            'time_limit_minutes' => 'required|integer|min:15|max:480',
+            'time_limit_minutes' => 'required|integer|min:30|max:480|multiple_of:30',
             'pass_threshold_percent' => 'required|integer|min:1|max:100',
         ]);
 

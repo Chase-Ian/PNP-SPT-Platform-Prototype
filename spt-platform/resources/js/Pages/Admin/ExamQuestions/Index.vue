@@ -6,7 +6,8 @@ import SelectMenu from '@/Components/SelectMenu.vue';
 import { askConfirm } from '@/confirm';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
-import { ArrowRight, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
+import { ArrowRight, Minus, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
+import { formatHours } from '@/duration';
 
 const props = defineProps({ course: Object, questions: Array, settings: Object, liveQuestionCount: Number });
 
@@ -23,7 +24,31 @@ const saveSettings = () => {
     settingsForm.put(`/admin/courses/${props.course.id}/exam-settings`, { preserveScroll: true });
 };
 
-const timePresets = [60, 90, 120, 150, 180];
+// Time limit: three quick presets, or "Others" for a custom number of hours
+// that steps by half an hour. Stored and sent to the server in minutes.
+const timePresets = [60, 90, 120];
+const MIN_HOURS = 0.5;
+const MAX_HOURS = 8;
+const STEP_HOURS = 0.5;
+
+const customTime = ref(!timePresets.includes(props.settings.time_limit_minutes));
+const customHours = computed({
+    get: () => settingsForm.time_limit_minutes / 60,
+    set: (value) => {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return;
+        // Snap to the nearest half hour and keep it within the allowed range.
+        const snapped = Math.round(n / STEP_HOURS) * STEP_HOURS;
+        const clamped = Math.min(MAX_HOURS, Math.max(MIN_HOURS, snapped));
+        settingsForm.time_limit_minutes = Math.round(clamped * 60);
+    },
+});
+const pickPreset = (minutes) => {
+    customTime.value = false;
+    settingsForm.time_limit_minutes = minutes;
+};
+const pickCustom = () => { customTime.value = true; };
+const stepHours = (direction) => { customHours.value = customHours.value + direction * STEP_HOURS; };
 
 const showForm = ref(false);
 const selectedType = ref('multiple_choice');
@@ -118,13 +143,35 @@ const typeLabel = (t) => ({ multiple_choice: 'Multiple Choice', true_false: 'Tru
             <div class="grid grid-cols-1 gap-6 px-4 py-4 sm:px-6 lg:grid-cols-2">
                 <div>
                     <p class="text-sm font-medium text-slate-700">Time limit</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums text-navy-900">{{ (settingsForm.time_limit_minutes / 60).toFixed(1) }} hours</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-navy-900">{{ formatHours(settingsForm.time_limit_minutes) }}</p>
                     <div class="mt-2 inline-flex flex-wrap rounded-lg border border-slate-300 bg-white p-0.5">
-                        <button v-for="preset in timePresets" :key="preset" type="button" @click="settingsForm.time_limit_minutes = preset"
-                            :aria-pressed="settingsForm.time_limit_minutes === preset"
-                            :class="settingsForm.time_limit_minutes === preset ? 'bg-blue-800 text-white' : 'text-slate-600 hover:bg-slate-50'"
-                            class="rounded px-2.5 py-1 text-xs font-medium">{{ preset }} min</button>
+                        <button v-for="preset in timePresets" :key="preset" type="button" @click="pickPreset(preset)"
+                            :aria-pressed="!customTime && settingsForm.time_limit_minutes === preset"
+                            :class="!customTime && settingsForm.time_limit_minutes === preset ? 'bg-blue-800 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                            class="rounded px-2.5 py-1 text-xs font-medium">{{ formatHours(preset) }}</button>
+                        <button type="button" @click="pickCustom" :aria-pressed="customTime"
+                            :class="customTime ? 'bg-blue-800 text-white' : 'text-slate-600 hover:bg-slate-50'"
+                            class="rounded px-2.5 py-1 text-xs font-medium">Others</button>
                     </div>
+                    <div v-if="customTime" class="mt-3">
+                        <label for="custom-hours" class="text-sm font-medium text-slate-700">Custom time limit (hours)</label>
+                        <div class="mt-1 flex items-center gap-2">
+                            <button type="button" class="btn btn-secondary btn-sm" @click="stepHours(-1)"
+                                :disabled="customHours <= MIN_HOURS" aria-label="Decrease by half an hour">
+                                <Minus :size="16" aria-hidden="true" />
+                            </button>
+                            <input id="custom-hours" type="number" inputmode="decimal" :min="MIN_HOURS" :max="MAX_HOURS" :step="STEP_HOURS"
+                                :value="customHours" @change="customHours = $event.target.value; $event.target.value = customHours"
+                                class="block w-24 px-3 py-2 text-center text-sm tabular-nums shadow-sm" />
+                            <button type="button" class="btn btn-secondary btn-sm" @click="stepHours(1)"
+                                :disabled="customHours >= MAX_HOURS" aria-label="Increase by half an hour">
+                                <Plus :size="16" aria-hidden="true" />
+                            </button>
+                            <span class="text-sm text-slate-600">hours</span>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500">Half-hour steps, from 30 min up to {{ MAX_HOURS }} hrs.</p>
+                    </div>
+                    <p v-if="settingsForm.errors.time_limit_minutes" class="mt-1 text-xs text-red-700">{{ settingsForm.errors.time_limit_minutes }}</p>
                 </div>
                 <div>
                     <label for="pass-threshold" class="text-sm font-medium text-slate-700">Pass mark (%)</label>
