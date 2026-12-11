@@ -72,9 +72,9 @@ defineProps({
             <li>We may correct, update or remove content at any time.</li>
         </ul>
 
-        <h2>Assessments and certificates</h2>
+        <h2>Exams and certificates</h2>
         <ul>
-            <li>A certificate is issued when you pass a course's final assessment. It shows that you completed that training on this Platform.</li>
+            <li>A certificate is issued when you pass a course's final exam. It shows that you completed that training on this Platform.</li>
             <li>
                 Each certificate has a serial number and QR code that anyone can check on the public verification page.
                 That page shows the holder's name, the course, the issue date and the certificate's status

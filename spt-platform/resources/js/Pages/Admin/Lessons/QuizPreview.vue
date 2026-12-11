@@ -18,7 +18,7 @@ const props = defineProps({ lesson: Object, questions: Array });
             </div>
 
             <div class="card p-5 sm:p-6">
-                <p class="text-sm text-slate-500">Module Quiz</p>
+                <p class="text-sm text-slate-500">Lesson Quiz</p>
                 <h1 class="page-title mt-1">{{ lesson.title }}</h1>
             </div>
 

@@ -81,7 +81,7 @@ const twoFactorText = computed(() => ({
             </tbody>
         </table>
         <p>
-            Assessment results and other training records can count as information about your education, which
+            Quiz and final exam results and other training records can count as information about your education, which
             RA 10173 treats as sensitive personal information. We protect all of the data above accordingly.
         </p>
         <p>
@@ -92,7 +92,7 @@ const twoFactorText = computed(() => ({
         <h2>Why we use it</h2>
         <ul>
             <li>to create and manage your account and to confirm who you are (email verification, MFA and account locks);</li>
-            <li>to deliver training, track your progress and grade your assessments;</li>
+            <li>to deliver training, track your progress and grade your quizzes and final exams;</li>
             <li>to issue certificates and let others check that they are genuine;</li>
             <li>to let Supervisors monitor training results and readiness;</li>
             <li>to send account emails such as verification links, password resets and security notices;</li>
@@ -101,7 +101,7 @@ const twoFactorText = computed(() => ({
             <li>to meet our legal and regulatory obligations.</li>
         </ul>
         <p>
-            We do not sell your data or use it for advertising. Apart from grading assessments against an answer key,
+            We do not sell your data or use it for advertising. Apart from grading quizzes and final exams against an answer key,
             we do not make decisions about you by automated means alone.
         </p>
 
