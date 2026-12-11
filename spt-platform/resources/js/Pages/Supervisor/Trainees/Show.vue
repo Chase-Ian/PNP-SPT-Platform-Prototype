@@ -5,9 +5,9 @@ import PageHeader from '@/Components/PageHeader.vue';
 import TrainingStatusBadge from '@/Components/TrainingStatusBadge.vue';
 import SupervisorLayout from '@/Layouts/SupervisorLayout.vue';
 import { Head } from '@inertiajs/vue3';
-import { Award, BookOpen, ClipboardCheck } from 'lucide-vue-next';
+import { Award, BookOpen, ClipboardCheck, ListChecks } from 'lucide-vue-next';
 
-defineProps({ student: Object, courses: Array, certificates: Array, examAttempts: Array });
+defineProps({ student: Object, courses: Array, certificates: Array, examAttempts: Array, quizScores: { type: Array, default: () => [] } });
 </script>
 
 <template>
@@ -78,6 +78,54 @@ defineProps({ student: Object, courses: Array, certificates: Array, examAttempts
                         </tr>
                     </tbody>
                 </table>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="quiz-heading">
+            <div class="card-header">
+                <h2 id="quiz-heading" class="section-title">Lesson quiz scores</h2>
+                <p class="mt-1 text-sm text-slate-600">Latest try for each lesson, by module.</p>
+            </div>
+            <EmptyState v-if="quizScores.length === 0" :icon="ListChecks" tone="blue" title="No lesson quizzes yet" />
+            <div v-else class="space-y-6 p-4 sm:p-5">
+                <div v-for="course in quizScores" :key="course.course_id">
+                    <h3 v-if="quizScores.length > 1" class="mb-3 text-base font-semibold text-navy-900">{{ course.course_title }}</h3>
+                    <p v-if="course.modules.length === 0" class="text-sm text-slate-500">This course has no lessons yet.</p>
+                    <div v-for="module in course.modules" :key="module.id" class="mb-4 last:mb-0">
+                        <h4 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-600">{{ module.title }}</h4>
+                        <div class="overflow-x-auto rounded-lg border border-slate-200">
+                            <table class="data-table min-w-[560px]">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Lesson</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col" class="text-right">Score</th>
+                                        <th scope="col">Result</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="lesson in module.lessons" :key="lesson.id">
+                                        <td class="font-semibold text-navy-900">{{ lesson.title }}</td>
+                                        <td class="whitespace-nowrap tabular-nums">{{ lesson.date || 'Not yet' }}</td>
+                                        <td class="whitespace-nowrap text-right tabular-nums">
+                                            <template v-if="!lesson.taken">&mdash;</template>
+                                            <template v-else-if="lesson.total === 0"><span class="text-slate-500">No quiz</span></template>
+                                            <template v-else>
+                                                {{ lesson.score }} of {{ lesson.total }}
+                                                <span class="text-slate-500">({{ lesson.percent }}%)</span>
+                                            </template>
+                                        </td>
+                                        <td>
+                                            <span v-if="!lesson.taken" class="badge badge-slate">Not taken</span>
+                                            <span v-else-if="lesson.total === 0" class="badge badge-green">Reviewed</span>
+                                            <span v-else :class="lesson.passed ? 'badge-green' : 'badge-red'" class="badge">{{ lesson.passed ? 'Passed' : 'Failed' }}</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 

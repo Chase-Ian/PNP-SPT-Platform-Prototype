@@ -8,6 +8,7 @@ use App\Models\Enrollment;
 use App\Models\ExamAttempt;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
+use App\Models\LessonQuizQuestion;
 use App\Models\Module;
 use App\Models\ModuleCompletion;
 use App\Models\User;
@@ -192,5 +193,50 @@ class TraineeMonitoringTest extends TestCase
                 ->where('recent.0.trainee_id', $trainee->id)
                 ->where('stats.submitted', 1)
                 ->missing('stats.inProgress'));
+    }
+
+    public function test_trainee_detail_lists_lesson_quiz_scores_by_module(): void
+    {
+        $course = $this->course('A');
+        // Modules and lessons are created out of order to check the learning order is used.
+        $second = Module::create(['course_id' => $course->id, 'title' => 'Module 2', 'order' => 2]);
+        $first = Module::create(['course_id' => $course->id, 'title' => 'Module 1', 'order' => 1]);
+        $lessonB = Lesson::create(['course_id' => $course->id, 'module_id' => $first->id, 'order' => 2, 'title' => 'Lesson 1.2', 'content' => []]);
+        $lessonA = Lesson::create(['course_id' => $course->id, 'module_id' => $first->id, 'order' => 1, 'title' => 'Lesson 1.1', 'content' => []]);
+        $lessonC = Lesson::create(['course_id' => $course->id, 'module_id' => $second->id, 'order' => 1, 'title' => 'Lesson 2.1', 'content' => []]);
+        foreach ([$lessonA, $lessonA, $lessonA, $lessonA, $lessonB, $lessonB] as $i => $lesson) {
+            LessonQuizQuestion::create(['lesson_id' => $lesson->id, 'question' => "Q{$i}", 'choices' => ['A', 'B'], 'correct_choice' => 'A']);
+        }
+
+        $trainee = $this->makeUser();
+        $this->enroll($trainee, $course);
+        LessonProgress::create(['user_id' => $trainee->id, 'lesson_id' => $lessonA->id, 'quiz_score' => 3, 'quiz_passed' => true, 'completed_at' => now()]);
+        LessonProgress::create(['user_id' => $trainee->id, 'lesson_id' => $lessonB->id, 'quiz_score' => 1, 'quiz_passed' => false]);
+
+        // Another trainee's scores must not leak in.
+        $other = $this->makeUser();
+        $this->enroll($other, $course);
+        LessonProgress::create(['user_id' => $other->id, 'lesson_id' => $lessonC->id, 'quiz_score' => 0, 'quiz_passed' => true, 'completed_at' => now()]);
+
+        $this->actingAs($this->makeUser('supervisor'))->get("/supervisor/trainees/{$trainee->id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Supervisor/Trainees/Show')
+                ->has('quizScores', 1)
+                ->where('quizScores.0.course_title', 'Course A')
+                ->where('quizScores.0.modules.0.title', 'Module 1')
+                ->where('quizScores.0.modules.1.title', 'Module 2')
+                ->where('quizScores.0.modules.0.lessons.0.title', 'Lesson 1.1')
+                ->where('quizScores.0.modules.0.lessons.0.score', 3)
+                ->where('quizScores.0.modules.0.lessons.0.total', 4)
+                ->where('quizScores.0.modules.0.lessons.0.percent', 75)
+                ->where('quizScores.0.modules.0.lessons.0.passed', true)
+                ->where('quizScores.0.modules.0.lessons.1.title', 'Lesson 1.2')
+                ->where('quizScores.0.modules.0.lessons.1.percent', 50)
+                ->where('quizScores.0.modules.0.lessons.1.passed', false)
+                ->where('quizScores.0.modules.1.lessons.0.taken', false)
+                ->where('quizScores.0.modules.1.lessons.0.score', null));
+
+        // A trainee with no courses gets an empty list.
+        $this->actingAs($this->makeUser('supervisor'))->get("/supervisor/trainees/{$this->makeUser()->id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->has('quizScores', 0));
     }
 }
