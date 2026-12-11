@@ -1,18 +1,39 @@
 <!-- resources/js/Pages/Supervisor/Analytics.vue: figures from saved records
      only. Percentages with nothing to divide by show "No data yet". -->
 <script setup>
+import AnalyticsTabs from '@/Components/AnalyticsTabs.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import SelectMenu from '@/Components/SelectMenu.vue';
 import StatCard from '@/Components/StatCard.vue';
 import SupervisorLayout from '@/Layouts/SupervisorLayout.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 import { Award, BarChart3, ClipboardCheck, GraduationCap, MapPin, UserCheck, Users } from 'lucide-vue-next';
 
-defineProps({
+const props = defineProps({
     stats: Object,
     regions: Array,
     coursePerformance: Array,
+    filters: { type: Object, default: () => ({}) },
+    courses: { type: Array, default: () => [] },
+    regionOptions: { type: Array, default: () => [] },
 });
+
+// Course and region filters narrow every figure on this tab (applied on the server).
+const courseId = ref(props.filters.course_id ? String(props.filters.course_id) : '');
+const region = ref(props.filters.region ?? '');
+const courseOptions = computed(() => [{ value: '', label: 'All courses' }, ...props.courses.map((c) => ({ value: String(c.id), label: c.title }))]);
+const regionSelect = computed(() => [{ value: '', label: 'All regions' }, ...props.regionOptions]);
+const filtersActive = computed(() => !!(courseId.value || region.value));
+
+watch([courseId, region], () => {
+    const query = {};
+    if (courseId.value) query.course_id = courseId.value;
+    if (region.value) query.region = region.value;
+    router.get('/supervisor/analytics', query, { preserveState: true, preserveScroll: true, replace: true });
+});
+const clearFilters = () => { courseId.value = ''; region.value = ''; };
 
 const pct = (value) => (value === null || value === undefined ? null : `${value}%`);
 const of = (part, whole, noun) => `${part} of ${whole} ${noun}`;
@@ -22,7 +43,15 @@ const of = (part, whole, noun) => `${part} of ${whole} ${noun}`;
     <Head title="Analytics" />
     <SupervisorLayout>
         <PageHeader title="Analytics"
-            description="Training results for all trainee accounts, from saved records: enrollments, every final exam attempt (archived ones included) and issued certificates." />
+            description="Training results from saved records: enrollments, current final exam attempts (not archived or from before a course reset) and issued certificates." />
+
+        <AnalyticsTabs active="overview" />
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <SelectMenu v-model="courseId" :options="courseOptions" label="Filter by course" class="w-full sm:w-72" />
+            <SelectMenu v-model="region" :options="regionSelect" label="Filter by region" class="w-full sm:w-80" />
+            <button v-if="filtersActive" type="button" class="btn btn-ghost btn-sm self-start sm:self-auto" @click="clearFilters">Clear filters</button>
+        </div>
 
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
             <StatCard label="Trainee accounts" :value="stats.traineeAccounts" :icon="Users" tone="blue" hint="People, locked accounts included" />
@@ -68,7 +97,7 @@ const of = (part, whole, noun) => `${part} of ${whole} ${noun}`;
                 <div class="card-header">
                     <div>
                         <h2 id="courses-heading" class="section-title">Results by course</h2>
-                        <p class="text-sm text-slate-600">Enrollments and final exam attempts per course.</p>
+                        <p class="text-sm text-slate-600">Enrollments and current final exam attempts per course.</p>
                     </div>
                 </div>
                 <EmptyState v-if="coursePerformance.length === 0" :icon="BarChart3" tone="purple" title="No courses yet"

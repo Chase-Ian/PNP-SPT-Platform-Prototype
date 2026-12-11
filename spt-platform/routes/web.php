@@ -91,6 +91,9 @@ Route::middleware(['auth', 'role:supervisor'])->prefix('supervisor')->group(func
     Route::get('/trainees/{student}', [MonitoringController::class, 'show'])->name('supervisor.trainees.show');
     Route::post('/courses/{course}/archive-results', [MonitoringController::class, 'archive'])->name('supervisor.courses.archive-results');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('supervisor.analytics.index');
+    Route::get('/analytics/master-list', [AnalyticsController::class, 'masterList'])->name('supervisor.analytics.master-list');
+    Route::get('/analytics/master-list/export/excel', [AnalyticsController::class, 'masterListExcel'])->name('supervisor.analytics.master-list.excel');
+    Route::get('/analytics/master-list/export/pdf', [AnalyticsController::class, 'masterListPdf'])->name('supervisor.analytics.master-list.pdf');
 
     // Reminders for trainees with unfinished courses: send now, or export the list.
     Route::get('/reminders', [ReminderController::class, 'index'])->name('supervisor.reminders.index');
