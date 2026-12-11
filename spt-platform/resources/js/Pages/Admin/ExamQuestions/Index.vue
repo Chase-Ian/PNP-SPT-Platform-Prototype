@@ -3,24 +3,46 @@
 import AdminOrSupervisorLayout from '@/Layouts/AdminOrSupervisorLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import SelectMenu from '@/Components/SelectMenu.vue';
-import { askConfirm } from '@/confirm';
+import { askConfirm, showNotice } from '@/confirm';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
-import { ArrowRight, Minus, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
+import { ArrowRight, Minus, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-vue-next';
 import { formatHours } from '@/duration';
 
-const props = defineProps({ course: Object, questions: Array, settings: Object, liveQuestionCount: Number });
+const props = defineProps({ course: Object, questions: Array, settings: Object, liveQuestionCount: Number, spareQuestions: { type: Number, default: 5 } });
 
 const settingsForm = useForm({
     time_limit_minutes: props.settings.time_limit_minutes,
     pass_threshold_percent: props.settings.pass_threshold_percent,
+    question_count: props.settings.question_count ?? null, // null: whole bank
 });
 
+// Questions each attempt draws from the bank (empty: the whole bank).
+const perExam = computed(() => settingsForm.question_count || props.liveQuestionCount);
+const minimumBank = (count) => count + props.spareQuestions;
+const bankTooSmall = (count) => !!count && props.liveQuestionCount < minimumBank(count);
+// The saved setting no longer fits, e.g. questions were deleted after saving.
+const savedTooBig = computed(() => bankTooSmall(props.settings.question_count));
+const largestAllowed = computed(() => Math.max(0, props.liveQuestionCount - props.spareQuestions));
+
 const requiredCorrect = computed(() =>
-    Math.ceil((settingsForm.pass_threshold_percent / 100) * props.liveQuestionCount)
+    Math.ceil((settingsForm.pass_threshold_percent / 100) * perExam.value)
 );
 
 const saveSettings = () => {
+    if (settingsForm.question_count === '' || settingsForm.question_count === 0) settingsForm.question_count = null;
+    const count = settingsForm.question_count;
+    if (bankTooSmall(count)) {
+        showNotice({
+            title: 'Not enough questions in the bank',
+            message: `The bank has ${props.liveQuestionCount} questions. To draw ${count} per exam it needs at least ${minimumBank(count)} `
+                + `(${props.spareQuestions} more than the exam), so attempts get different questions. `
+                + (largestAllowed.value > 0
+                    ? `Add ${minimumBank(count) - props.liveQuestionCount} more questions, or set ${largestAllowed.value} or fewer per exam.`
+                    : `Add more questions first.`),
+        });
+        return;
+    }
     settingsForm.put(`/admin/courses/${props.course.id}/exam-settings`, { preserveScroll: true });
 };
 
@@ -135,12 +157,22 @@ const typeLabel = (t) => ({ multiple_choice: 'Multiple Choice', true_false: 'Tru
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6">
                 <h2 class="section-title">Exam settings</h2>
                 <div class="flex flex-wrap gap-2">
-                    <span class="badge badge-blue">{{ liveQuestionCount }} {{ liveQuestionCount === 1 ? 'question' : 'questions' }}</span>
+                    <span class="badge badge-blue">{{ liveQuestionCount }} in bank</span>
+                    <span class="badge badge-slate">{{ settings.question_count ? `${settings.question_count} per exam` : 'Whole bank per exam' }}</span>
                     <span class="badge badge-green">{{ settingsForm.pass_threshold_percent }}% pass mark</span>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-6 px-4 py-4 sm:px-6 lg:grid-cols-2">
+            <div v-if="savedTooBig" role="alert" class="mx-4 mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:mx-6">
+                <TriangleAlert :size="18" class="mt-0.5 shrink-0" aria-hidden="true" />
+                <p>
+                    Bank has {{ liveQuestionCount }} questions, exam is set to {{ settings.question_count }}.
+                    It needs at least {{ minimumBank(settings.question_count) }}. Until you add questions or lower the number,
+                    trainees get {{ Math.min(settings.question_count, liveQuestionCount) }} questions and attempts may repeat the same ones.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-6 px-4 py-4 sm:px-6 lg:grid-cols-3">
                 <div>
                     <p class="text-sm font-medium text-slate-700">Time limit</p>
                     <p class="mt-1 text-xl font-semibold tabular-nums text-navy-900">{{ formatHours(settingsForm.time_limit_minutes) }}</p>
@@ -174,9 +206,20 @@ const typeLabel = (t) => ({ multiple_choice: 'Multiple Choice', true_false: 'Tru
                     <p v-if="settingsForm.errors.time_limit_minutes" class="mt-1 text-xs text-red-700">{{ settingsForm.errors.time_limit_minutes }}</p>
                 </div>
                 <div>
+                    <label for="question-count" class="text-sm font-medium text-slate-700">Questions per exam</label>
+                    <input id="question-count" v-model.number="settingsForm.question_count" type="number" min="1" :max="largestAllowed || undefined"
+                        placeholder="Whole bank" class="mt-1 block w-32 px-3 py-2 text-sm tabular-nums shadow-sm" />
+                    <p class="mt-1 text-xs text-slate-500">
+                        Drawn at random and shuffled every attempt. The bank needs {{ spareQuestions }} more than this
+                        <template v-if="largestAllowed > 0">(up to {{ largestAllowed }} now)</template>.
+                        Leave empty to use the whole bank, shuffled.
+                    </p>
+                    <p v-if="settingsForm.errors.question_count" class="mt-1 text-xs text-red-700">{{ settingsForm.errors.question_count }}</p>
+                </div>
+                <div>
                     <label for="pass-threshold" class="text-sm font-medium text-slate-700">Pass mark (%)</label>
                     <input id="pass-threshold" v-model.number="settingsForm.pass_threshold_percent" type="number" min="1" max="100" class="mt-1 block w-28 px-3 py-2 text-sm shadow-sm" />
-                    <p class="mt-1 text-xs text-slate-500">{{ requiredCorrect }} / {{ liveQuestionCount }} correct required</p>
+                    <p class="mt-1 text-xs text-slate-500">{{ requiredCorrect }} / {{ perExam }} correct required</p>
                 </div>
             </div>
 

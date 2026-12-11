@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Enrollment;
+use App\Services\FinalExamAttempts;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -15,11 +16,13 @@ class CourseController extends Controller
         $user = $request->user();
         $enrollments = $user->enrollments()->pluck('status', 'course_id');
 
+        $attempts = app(FinalExamAttempts::class);
+
         $courses = Course::where('is_published', true)
             ->withCount('modules')
             ->with(['lessons.progress', 'modules'])
             ->get()
-            ->map(function ($course) use ($user, $enrollments) {
+            ->map(function ($course) use ($user, $enrollments, $attempts) {
                 $totalLessons = $course->lessons->count();
 
                 $completedLessons = $course->lessons->filter(function ($lesson) use ($user) {
@@ -54,6 +57,9 @@ class CourseController extends Controller
                     'launch_lesson_id' => $nextLesson?->id ?? $orderedLessons->first()?->id,
                     'all_lessons_passed' => $allLessonsPassed,
                     'exam_passed' => $examPassed,
+                    'exam_attempts_left' => $allLessonsPassed && ! $examPassed && isset($enrollments[$course->id])
+                        ? $attempts->attemptsLeft($user, $course) : null,
+                    'exam_max_attempts' => FinalExamAttempts::MAX_ATTEMPTS,
                 ];
             });
 

@@ -10,7 +10,12 @@ class Enrollment extends Model
 {
     use BelongsToActiveTrainee, HasFactory;
 
-    protected $fillable = ['user_id', 'course_id', 'status'];
+    protected $fillable = ['user_id', 'course_id', 'status', 'exam_question_ids', 'exam_attempts_since'];
+
+    // exam_question_ids: the questions drawn for the final exam the trainee has
+    // open. exam_attempts_since: only final exam attempts from then count
+    // toward the 3-attempt limit.
+    protected $casts = ['exam_question_ids' => 'array', 'exam_attempts_since' => 'datetime'];
 
     public function course()
     {

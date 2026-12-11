@@ -14,7 +14,7 @@ use Inertia\Response;
 
 /**
  * Monitor Trainees: the supervisor's view of every trainee's course status
- * (Not submitted / Submitted / Archived), built from saved records only.
+ * (Not submitted / Submitted / Course reset / Archived), built from saved records only.
  */
 class MonitoringController extends Controller
 {
@@ -61,6 +61,7 @@ class MonitoringController extends Controller
                 'passed' => $a->passed,
                 'date' => $a->created_at->format('Y-m-d'),
                 'archived' => $a->archived_at !== null,
+                'reset' => $a->reset_at !== null,
             ]),
         ]);
     }

@@ -61,7 +61,7 @@ class CourseSeeder extends Seeder
 
             ExamSetting::firstOrCreate(
                 ['course_id' => $course->id],
-                ['question_count' => 50, 'time_limit_minutes' => 120, 'pass_threshold_percent' => 80]
+                ['question_count' => null, 'time_limit_minutes' => 120, 'pass_threshold_percent' => 80]
             );
         }
     }

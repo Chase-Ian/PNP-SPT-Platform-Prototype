@@ -7,7 +7,7 @@ import { Head, useForm, router } from '@inertiajs/vue3';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { ArrowRight, ChevronLeft, Clock, TriangleAlert } from 'lucide-vue-next';
 
-const props = defineProps({ course: Object, questions: Array, time_limit_minutes: Number, pass_threshold_percent: Number });
+const props = defineProps({ course: Object, questions: Array, time_limit_minutes: Number, pass_threshold_percent: Number, attempt_number: Number, max_attempts: Number });
 
 const leaveExam = async () => {
     const ok = await askConfirm({
@@ -83,6 +83,10 @@ onUnmounted(() => { if (timerInterval) clearInterval(timerInterval); });
                 </button>
                 <h1 class="page-title">{{ course.title }}</h1>
                 <p class="mt-1.5 text-base text-slate-600">Final exam · {{ questions.length }} {{ questions.length === 1 ? 'question' : 'questions' }} · pass mark {{ pass_threshold_percent }}%</p>
+                <p v-if="attempt_number" class="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                    <span :class="attempt_number === max_attempts ? 'badge-amber' : 'badge-slate'" class="badge">Attempt {{ attempt_number }} of {{ max_attempts }}</span>
+                    <span v-if="attempt_number === max_attempts">Last attempt: if you don't pass, you'll redo the whole course before trying again.</span>
+                </p>
             </div>
 
             <!-- Timer stays in view while scrolling -->

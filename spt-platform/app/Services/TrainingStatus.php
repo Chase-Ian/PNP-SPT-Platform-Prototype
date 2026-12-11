@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Notification;
  *   Not enrolled  - the trainee hasn't enrolled in any course yet
  *   Not submitted - enrolled; no final exam submitted for the current course version
  *   Submitted     - final exam submitted (passed or failed)
+ *   Course reset  - the trainee failed the final exam 3 times and is redoing
+ *                   the whole course before 3 new attempts
  *   Archived      - a supervisor archived the results after a major course
  *                   change; the trainee has to redo the course and take the
  *                   new final exam
@@ -36,6 +38,7 @@ class TrainingStatus
     public const NOT_SUBMITTED = 'Not submitted';
     public const SUBMITTED = 'Submitted';
     public const ARCHIVED = 'Archived';
+    public const COURSE_RESET = 'Course reset';
 
     /** One row per trainee per course, plus one row for each trainee with no course. */
     public function rows(?User $only = null): Collection
@@ -49,7 +52,7 @@ class TrainingStatus
         $attempts = ExamAttempt::query()
             ->when($only, fn ($q) => $q->where('user_id', $only->getKey()))
             ->orderBy('created_at')->orderBy('id')
-            ->get(['id', 'user_id', 'course_id', 'score', 'total_questions', 'passed', 'archived_at', 'created_at'])
+            ->get(['id', 'user_id', 'course_id', 'score', 'total_questions', 'passed', 'archived_at', 'reset_at', 'created_at'])
             ->groupBy(fn ($a) => $a->user_id.'-'.$a->course_id);
 
         $certified = Certificate::query()
@@ -78,7 +81,10 @@ class TrainingStatus
             return $trainee->enrollments->map(function ($enrollment) use ($base, $trainee, $attempts, $certified) {
                 $key = $trainee->id.'-'.$enrollment->course_id;
                 $forCourse = $attempts->get($key, collect());
-                $current = $forCourse->whereNull('archived_at')->last();
+                $latest = $forCourse->whereNull('archived_at')->last();
+                // Attempts before a course reset are history, not the current result.
+                $reset = $latest?->reset_at !== null;
+                $current = $reset ? null : $latest;
 
                 return [
                     ...$base,
@@ -86,6 +92,7 @@ class TrainingStatus
                     'course_title' => $enrollment->course?->title,
                     'status' => match (true) {
                         $current !== null => self::SUBMITTED,
+                        $reset => self::COURSE_RESET,
                         $forCourse->isNotEmpty() => self::ARCHIVED,
                         default => self::NOT_SUBMITTED,
                     },
@@ -107,6 +114,7 @@ class TrainingStatus
             'submitted' => $rows->where('status', self::SUBMITTED)->count(),
             'notSubmitted' => $rows->where('status', self::NOT_SUBMITTED)->count(),
             'archived' => $rows->where('status', self::ARCHIVED)->count(),
+            'courseReset' => $rows->where('status', self::COURSE_RESET)->count(),
             'notEnrolled' => $rows->where('status', self::NOT_ENROLLED)->count(),
         ];
     }

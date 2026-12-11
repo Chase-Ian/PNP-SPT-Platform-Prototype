@@ -8,17 +8,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use App\Services\CertificateIssuer;
+use App\Services\FinalExamAttempts;
 
 class ExamController extends Controller
 {
-    // app/Http/Controllers/ExamController.php
+    public function __construct(private FinalExamAttempts $attempts) {}
 
-  public function show(Request $request, Course $course)
+    /**
+     * Who may open or submit the final exam: enrolled, every lesson quiz
+     * passed, and not already passed (the exam locks once passed).
+     */
+    private function guardExamAccess($user, Course $course): void
     {
-        $user = $request->user();
-
         $alreadyEnrolled = $user->enrollments()->where('course_id', $course->id)->exists();
         abort_unless($alreadyEnrolled, 403, 'You must enroll in this course before taking the exam.');
+
+        abort_if($this->attempts->hasPassed($user, $course), 403, 'You have already passed this final exam.');
 
         $totalLessons = $course->lessons()->count();
         if ($totalLessons > 0) {
@@ -28,8 +33,17 @@ class ExamController extends Controller
 
             abort_unless($passedLessons === $totalLessons, 403, 'Complete all lessons before taking the final exam.');
         }
+    }
 
-        $questions = $course->examQuestions()->get()->map(fn ($q) => [
+    public function show(Request $request, Course $course)
+    {
+        $user = $request->user();
+        $this->guardExamAccess($user, $course);
+
+        // A random set from the bank, in shuffled order, kept until submitted.
+        $drawn = $this->attempts->drawQuestions($user, $course);
+
+        $questions = $drawn->map(fn ($q) => [
             'id' => $q->id,
             'type' => $q->type,
             'question' => $q->question,
@@ -52,6 +66,8 @@ class ExamController extends Controller
             'questions' => $questions,
             'time_limit_minutes' => $settings?->time_limit_minutes ?? 120,
             'pass_threshold_percent' => $settings?->pass_threshold_percent ?? 80,
+            'attempt_number' => $this->attempts->currentAttemptNumber($user, $course),
+            'max_attempts' => FinalExamAttempts::MAX_ATTEMPTS,
         ]);
     }
 
@@ -60,7 +76,12 @@ class ExamController extends Controller
         $request->validate(['answers' => 'required|array']);
 
         $user = $request->user();
-        $questions = $course->examQuestions;
+        $this->guardExamAccess($user, $course);
+
+        // Grade the questions this trainee was shown. An exam opened before
+        // question draws existed falls back to the whole bank.
+        $questions = $this->attempts->savedQuestions($user, $course) ?? $course->examQuestions;
+        $attemptNumber = $this->attempts->currentAttemptNumber($user, $course);
 
         $correctCount = 0;
         $breakdown = [];
@@ -100,11 +121,19 @@ class ExamController extends Controller
             'total_questions' => $questions->count(),
             'passed' => $passed,
             'answers' => $request->answers,
+            'question_ids' => $questions->pluck('id')->all(),
         ]);
 
+        $this->attempts->clearDraw($user, $course);
+
+        // Out of attempts: the trainee redoes the whole course, then gets a fresh set.
+        $courseReset = false;
         if ($passed) {
             $user->enrollments()->where('course_id', $course->id)->update(['status' => 'completed']);
             app(CertificateIssuer::class)->issue($user, $course);
+        } elseif ($this->attempts->attemptsLeft($user, $course) === 0) {
+            $this->attempts->resetCourse($user, $course);
+            $courseReset = true;
         }
 
         return Inertia::render('Exam/Result', [
@@ -114,6 +143,11 @@ class ExamController extends Controller
                 'percent' => $percent,
                 'passed' => $attempt->passed,
                 'course_title' => $course->title,
+                'course_id' => $course->id,
+                'attempt_number' => $attemptNumber,
+                'max_attempts' => FinalExamAttempts::MAX_ATTEMPTS,
+                'attempts_left' => $passed || $courseReset ? null : $this->attempts->attemptsLeft($user, $course),
+                'course_reset' => $courseReset,
             ],
             'breakdown' => $breakdown,
         ]);
@@ -145,6 +179,8 @@ class ExamController extends Controller
                 'percent' => $attempt->percent(),
                 'passed' => $attempt->passed,
                 'course_title' => $attempt->course->title,
+                'course_id' => $attempt->course_id,
+                'course_reset' => $attempt->reset_at !== null,
             ],
             // The question-by-question breakdown is only shown right after submitting.
             'breakdown' => [],

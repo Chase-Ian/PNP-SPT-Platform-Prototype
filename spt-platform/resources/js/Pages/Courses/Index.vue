@@ -165,9 +165,14 @@ const tabs = computed(() => [
                         <span v-if="course.exam_passed" class="inline-flex items-center gap-1.5 text-sm font-semibold text-green-700">
                             <CircleCheck :size="18" aria-hidden="true" /> Final exam passed
                         </span>
-                        <Link v-else-if="course.all_lessons_passed" :href="`/exams/${course.id}`" class="btn btn-primary">
-                            <ClipboardCheck :size="18" aria-hidden="true" /> Take final exam
-                        </Link>
+                        <template v-else-if="course.all_lessons_passed">
+                            <span v-if="course.exam_attempts_left" class="text-sm tabular-nums text-slate-600">
+                                {{ course.exam_attempts_left }} of {{ course.exam_max_attempts }} {{ course.exam_attempts_left === 1 ? 'attempt' : 'attempts' }} left
+                            </span>
+                            <Link :href="`/exams/${course.id}`" class="btn btn-primary">
+                                <ClipboardCheck :size="18" aria-hidden="true" /> Take final exam
+                            </Link>
+                        </template>
                         <span v-else-if="course.lessons_total > 0" class="inline-flex items-center gap-1.5 text-sm text-slate-600" :title="`Pass all ${course.lessons_total} lesson quizzes to unlock`">
                             <Lock :size="16" aria-hidden="true" /> Final exam locked
                         </span>

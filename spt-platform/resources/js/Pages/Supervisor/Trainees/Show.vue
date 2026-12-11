@@ -68,6 +68,7 @@ defineProps({ student: Object, courses: Array, certificates: Array, examAttempts
                             <td>
                                 <p class="font-semibold text-navy-900">{{ a.course_title }}</p>
                                 <span v-if="a.archived" class="badge badge-purple mt-1">Archived</span>
+                                <span v-else-if="a.reset" class="badge badge-red mt-1" title="Failed 3 times; the trainee had to redo the whole course">Course reset</span>
                             </td>
                             <td class="whitespace-nowrap tabular-nums">{{ a.date }}</td>
                             <td class="whitespace-nowrap text-right tabular-nums">

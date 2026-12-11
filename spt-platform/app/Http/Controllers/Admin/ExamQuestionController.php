@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\ExamQuestion;
 use App\Models\ExamSetting;
+use App\Services\FinalExamAttempts;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -21,17 +22,30 @@ class ExamQuestionController extends Controller
             'settings' => [
                 'time_limit_minutes' => $course->examSettings?->time_limit_minutes ?? 120,
                 'pass_threshold_percent' => $course->examSettings?->pass_threshold_percent ?? 80,
+                'question_count' => $course->examSettings?->question_count, // null: whole bank
             ],
             'liveQuestionCount' => $questions->count(),
+            'spareQuestions' => FinalExamAttempts::SPARE_QUESTIONS,
         ]);
     }
 
     public function updateSettings(Request $request, Course $course)
     {
+        $bank = $course->examQuestions()->count();
+        $spare = FinalExamAttempts::SPARE_QUESTIONS;
+
         $request->validate([
             // Half-hour steps from 30 minutes to 8 hours (matches the admin time picker).
             'time_limit_minutes' => 'required|integer|min:30|max:480|multiple_of:30',
             'pass_threshold_percent' => 'required|integer|min:1|max:100',
+            // Questions per exam, drawn at random each attempt. Empty: the whole
+            // bank (shuffled). The bank needs $spare more than the exam draws.
+            'question_count' => ['nullable', 'integer', 'min:1', function ($attribute, $value, $fail) use ($bank, $spare) {
+                if ($value !== null && $bank < $value + $spare) {
+                    $fail("The bank has {$bank} questions. To draw {$value} per exam it needs at least ".($value + $spare)
+                        ." (".$spare." more than the exam). Add questions or lower the number.");
+                }
+            }],
         ]);
 
         ExamSetting::updateOrCreate(
@@ -39,7 +53,7 @@ class ExamQuestionController extends Controller
             [
                 'time_limit_minutes' => $request->time_limit_minutes,
                 'pass_threshold_percent' => $request->pass_threshold_percent,
-                'question_count' => $course->examQuestions()->count(), // always kept in sync with the real bank
+                'question_count' => $request->question_count,
             ]
         );
 
@@ -77,22 +91,12 @@ class ExamQuestionController extends Controller
             'answer_data' => $request->answer_data,
         ]);
 
-        // Keep question_count in sync whenever the bank changes
-        ExamSetting::where('course_id', $course->id)->update([
-            'question_count' => $course->examQuestions()->count(),
-        ]);
-
         return back();
     }
 
     public function destroy(ExamQuestion $question)
     {
-        $courseId = $question->course_id;
         $question->delete();
-
-        ExamSetting::where('course_id', $courseId)->update([
-            'question_count' => ExamQuestion::where('course_id', $courseId)->count(),
-        ]);
 
         return back();
     }

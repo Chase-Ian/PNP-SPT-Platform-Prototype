@@ -10,11 +10,13 @@ class ExamAttempt extends Model
 {
     use BelongsToActiveTrainee, HasFactory;
 
-    protected $fillable = ['user_id', 'course_id', 'score', 'total_questions', 'passed', 'answers', 'archived_at'];
+    protected $fillable = ['user_id', 'course_id', 'score', 'total_questions', 'passed', 'answers', 'question_ids', 'archived_at', 'reset_at'];
 
     // archived_at: set when a supervisor archives the course's results after a
     // major change. The attempt stays as history but no longer counts.
-    protected $casts = ['answers' => 'array', 'passed' => 'boolean', 'archived_at' => 'datetime'];
+    // reset_at: set when the trainee failed 3 times and had to redo the course.
+    // The attempt stays as history ("Course reset") but no longer counts.
+    protected $casts = ['answers' => 'array', 'question_ids' => 'array', 'passed' => 'boolean', 'archived_at' => 'datetime', 'reset_at' => 'datetime'];
 
     public function user()
     {

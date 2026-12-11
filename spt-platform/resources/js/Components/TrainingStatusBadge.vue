@@ -1,5 +1,6 @@
 <!-- A trainee's course status (see App\Services\TrainingStatus):
-     Not enrolled, Not submitted, Submitted (passed or failed) or Archived.
+     Not enrolled, Not submitted, Submitted (passed or failed), Course reset
+     (failed the final exam 3 times, redoing the course) or Archived.
      The colour always comes with the status in words. -->
 <script setup>
 import { computed } from 'vue';
@@ -13,7 +14,7 @@ const props = defineProps({
 
 const tone = computed(() => {
     if (props.status === 'Submitted') return props.result === 'Passed' ? 'badge-green' : 'badge-red';
-    return { 'Not submitted': 'badge-amber', 'Archived': 'badge-purple' }[props.status] ?? 'badge-slate';
+    return { 'Not submitted': 'badge-amber', 'Course reset': 'badge-red', 'Archived': 'badge-purple' }[props.status] ?? 'badge-slate';
 });
 
 const label = computed(() => {

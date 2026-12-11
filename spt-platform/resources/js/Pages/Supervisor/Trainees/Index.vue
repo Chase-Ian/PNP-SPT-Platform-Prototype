@@ -25,6 +25,7 @@ const STATUS_FILTERS = [
     { value: '', label: 'All statuses' },
     'Not submitted',
     'Submitted',
+    'Course reset',
     'Archived',
     'Not enrolled',
 ];
