@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\TwoFactorPolicy;
+use App\Support\PnpRegions;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,23 +20,28 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+        $policy = app(TwoFactorPolicy::class);
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'twoFactor' => [
+                'setUp' => $policy->isSetUp($user),
+                'required' => $policy->isRequiredFor($user),
+            ],
+            'deletedAccountDays' => (int) config('security.deleted_account_days', 30),
+            'regionOptions' => PnpRegions::all(),
         ]);
     }
 
     /**
-     * Update the user's profile information.
+     * Update the user's profile information. The email address is not part
+     * of this: it is the sign-in identity and can't be changed.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
-
         $request->user()->save();
 
         return Redirect::route('profile.edit');
@@ -53,6 +60,7 @@ class ProfileController extends Controller
 
         Auth::logout();
 
+        // Hidden, not erased: an administrator can reinstate it for a while.
         $user->delete();
 
         $request->session()->invalidate();

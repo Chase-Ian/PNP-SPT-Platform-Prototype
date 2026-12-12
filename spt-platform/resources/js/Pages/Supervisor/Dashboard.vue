@@ -1,77 +1,92 @@
+<!-- resources/js/Pages/Supervisor/Dashboard.vue -->
 <script setup>
+import EmptyState from '@/Components/EmptyState.vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import StatCard from '@/Components/StatCard.vue';
+import TrainingStatusBadge from '@/Components/TrainingStatusBadge.vue';
 import SupervisorLayout from '@/Layouts/SupervisorLayout.vue';
-import AdminPageBanner from '@/Components/AdminPageBanner.vue';
-import { ShieldCheck } from 'lucide-vue-next';
-import { Head, Link } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Archive, CheckCircle2, ClipboardCheck, Clock, Users, UserX } from 'lucide-vue-next';
+import { greetingFor } from '@/greeting';
 
-const props = defineProps({ stats: Object, officers: Array });
-const search = ref('');
-
-const filtered = computed(() => {
-    if (!search.value) return props.officers;
-    const q = search.value.toLowerCase();
-    return props.officers.filter(o => o.name.toLowerCase().includes(q) || (o.unit_office || '').toLowerCase().includes(q));
-});
+defineProps({ stats: Object, recent: Array });
+const user = usePage().props.auth.user;
 </script>
 
 <template>
-    <Head title="Supervisor Dashboard" />
+    <Head title="Supervisor dashboard" />
     <SupervisorLayout>
-        <AdminPageBanner :icon="ShieldCheck" badge-text="Supervisor Portal • Training Oversight"
-            title="Supervisor Dashboard"
-            subtitle="Monitor trainee performance and manage training content." />
+        <PageHeader :title="greetingFor(user.role)" description="Recent final exam submissions and where your trainees stand.">
+            <template #actions>
+                <Link :href="route('supervisor.trainees.index')" class="btn btn-primary">
+                    <Users :size="18" aria-hidden="true" /> Monitor trainees
+                </Link>
+            </template>
+        </PageHeader>
 
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div class="bg-white rounded-xl border p-5 text-center">
-                <p class="text-xs text-gray-400 uppercase">Total Trainees</p>
-                <p class="text-2xl font-bold">{{ stats.totalTrainees }}</p>
-            </div>
-            <div class="bg-white rounded-xl border p-5 text-center">
-                <p class="text-xs text-gray-400 uppercase">Courses Published</p>
-                <p class="text-2xl font-bold">{{ stats.coursesPublished }}</p>
-            </div>
-            <div class="bg-white rounded-xl border p-5 text-center">
-                <p class="text-xs text-gray-400 uppercase">In Progress</p>
-                <p class="text-2xl font-bold text-blue-600">{{ stats.inProgress }}</p>
-            </div>
-            <div class="bg-white rounded-xl border p-5 text-center">
-                <p class="text-xs text-gray-400 uppercase">Completed</p>
-                <p class="text-2xl font-bold text-green-600">{{ stats.completed }}</p>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-xl border p-6">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="font-semibold">Trainee Performance</h3>
-                <input v-model="search" type="text" placeholder="Search by name or station..." class="border rounded-lg px-3 py-1.5 text-sm w-64" />
+        <section class="card" aria-labelledby="recent-heading">
+            <div class="card-header">
+                <div>
+                    <h2 id="recent-heading" class="section-title">Recent submissions</h2>
+                    <p class="text-sm text-slate-600">The latest final exams that still count. Archived results are left out.</p>
+                </div>
+                <Link v-if="recent.length" :href="route('supervisor.trainees.index')" class="link text-[15px]">View all in Monitoring</Link>
             </div>
 
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-xs text-gray-500 uppercase bg-blue-50">
-                        <th class="py-2 px-3">Trainee</th>
-                        <th class="py-2 px-3">Station</th>
-                        <th class="py-2 px-3">Progress</th>
-                        <th class="py-2 px-3">Exam Result</th>
-                        <th class="py-2 px-3">Certificate</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="o in filtered" :key="o.id" class="border-b last:border-0">
-                        <td class="py-3 px-3">
-                            <Link :href="`/admin/students/${o.id}`" class="text-blue-600 font-medium hover:underline">{{ o.name }}</Link>
-                        </td>
-                        <td class="py-3 px-3 text-gray-500">{{ o.unit_office || '—' }}</td>
-                        <td class="py-3 px-3">
-                            {{ o.course_progress }}
-                            <span :class="{ 'text-green-600': o.course_status === 'Completed', 'text-blue-600': o.course_status === 'In Progress', 'text-gray-400': o.course_status === 'Enrolled' || o.course_status === 'Not Enrolled' }" class="block text-xs">{{ o.course_status }}</span>
-                        </td>
-                        <td class="py-3 px-3">{{ o.exam_result }}</td>
-                        <td class="py-3 px-3">{{ o.certificate_status }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+            <EmptyState v-if="recent.length === 0" :icon="ClipboardCheck" tone="amber" title="No submissions yet"
+                description="Final exam results appear here as soon as trainees submit them." />
+
+            <template v-else>
+                <!-- Phones -->
+                <ul class="divide-y divide-slate-100 md:hidden">
+                    <li v-for="r in recent" :key="`m-${r.id}`" class="space-y-1.5 px-4 py-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <Link :href="route('supervisor.trainees.show', r.trainee_id)" class="link">{{ r.name }}</Link>
+                            <TrainingStatusBadge status="Submitted" :result="r.result" :score="r.score" :score-total="r.score_total" />
+                        </div>
+                        <p class="text-[15px] text-slate-800">{{ r.course_title }}</p>
+                        <p class="text-xs text-slate-500">{{ r.unit_office || 'Unit not recorded' }} · submitted {{ r.submitted_at }}</p>
+                    </li>
+                </ul>
+
+                <!-- Tablet and desktop -->
+                <div class="hidden overflow-x-auto md:block">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Trainee</th>
+                                <th scope="col">Unit</th>
+                                <th scope="col">Course</th>
+                                <th scope="col">Result</th>
+                                <th scope="col">Submitted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="r in recent" :key="r.id">
+                                <td><Link :href="route('supervisor.trainees.show', r.trainee_id)" class="link">{{ r.name }}</Link></td>
+                                <td>{{ r.unit_office || 'Not recorded' }}</td>
+                                <td class="text-slate-800">{{ r.course_title }}</td>
+                                <td><TrainingStatusBadge status="Submitted" :result="r.result" :score="r.score" :score-total="r.score_total" /></td>
+                                <td class="whitespace-nowrap tabular-nums">{{ r.submitted_at }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+        </section>
+
+        <section aria-labelledby="status-heading">
+            <h2 id="status-heading" class="section-title">Training status</h2>
+            <p class="mb-3 mt-0.5 text-sm text-slate-600">
+                People are counted once. Course records count each trainee and course pair. {{ stats.coursesPublished }} {{ stats.coursesPublished === 1 ? 'course is' : 'courses are' }} published.
+            </p>
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+                <StatCard label="Trainees" :value="stats.totalTrainees" :icon="Users" tone="blue" hint="People with a trainee account" />
+                <StatCard label="Not enrolled" :value="stats.notEnrolled" :icon="UserX" tone="slate" hint="Trainees with no course yet" />
+                <StatCard label="Submitted" :value="stats.submitted" :icon="CheckCircle2" tone="green" hint="Course records with a final exam" />
+                <StatCard label="Not submitted" :value="stats.notSubmitted" :icon="Clock" tone="amber" hint="Enrolled, final exam not taken" />
+                <StatCard label="Archived" :value="stats.archived" :icon="Archive" tone="purple" hint="Results archived after a course change" />
+            </div>
+        </section>
     </SupervisorLayout>
 </template>

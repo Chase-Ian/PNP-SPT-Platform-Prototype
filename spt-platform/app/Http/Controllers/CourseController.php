@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Enrollment;
+use App\Services\FinalExamAttempts;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -15,11 +16,13 @@ class CourseController extends Controller
         $user = $request->user();
         $enrollments = $user->enrollments()->pluck('status', 'course_id');
 
+        $attempts = app(FinalExamAttempts::class);
+
         $courses = Course::where('is_published', true)
             ->withCount('modules')
-            ->with('lessons.progress')
+            ->with(['lessons.progress', 'modules'])
             ->get()
-            ->map(function ($course) use ($user, $enrollments) {
+            ->map(function ($course) use ($user, $enrollments, $attempts) {
                 $totalLessons = $course->lessons->count();
 
                 $completedLessons = $course->lessons->filter(function ($lesson) use ($user) {
@@ -29,12 +32,17 @@ class CourseController extends Controller
                 $progressPercent = $totalLessons > 0 ? round(($completedLessons / $totalLessons) * 100) : 0;
                 $allLessonsPassed = $totalLessons > 0 && $completedLessons === $totalLessons;
 
-                $nextLesson = $course->lessons->first(function ($lesson) use ($user) {
+                // First lesson still to pass, module by module (lesson order
+                // restarts in every module).
+                $orderedLessons = $course->lessonsInLearningOrder();
+                $nextLesson = $orderedLessons->first(function ($lesson) use ($user) {
                     return $lesson->progress->where('user_id', $user->id)->where('quiz_passed', true)->isEmpty();
                 });
 
-                // Has the trainee already passed the final exam for this course?
-                $examPassed = $user->examAttempts()->where('course_id', $course->id)->where('passed', true)->exists();
+                // Has the trainee passed the current final exam? Results a
+                // supervisor archived (course changed) must be redone.
+                $examPassed = $user->examAttempts()->where('course_id', $course->id)
+                    ->whereNull('archived_at')->where('passed', true)->exists();
 
                 return [
                     'id' => $course->id,
@@ -46,9 +54,12 @@ class CourseController extends Controller
                     'lessons_total' => $totalLessons,
                     'lessons_completed' => $completedLessons,
                     'progress_percent' => $progressPercent,
-                    'launch_lesson_id' => $nextLesson?->id ?? $course->lessons->first()?->id,
+                    'launch_lesson_id' => $nextLesson?->id ?? $orderedLessons->first()?->id,
                     'all_lessons_passed' => $allLessonsPassed,
                     'exam_passed' => $examPassed,
+                    'exam_attempts_left' => $allLessonsPassed && ! $examPassed && isset($enrollments[$course->id])
+                        ? $attempts->attemptsLeft($user, $course) : null,
+                    'exam_max_attempts' => FinalExamAttempts::MAX_ATTEMPTS,
                 ];
             });
 

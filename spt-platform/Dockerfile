@@ -3,16 +3,13 @@ FROM composer:2 AS composer-build
 
 WORKDIR /app
 
-# Install system dependencies & compile GD extension for Composer's platform check
-RUN apk add --no-cache \
-    freetype-dev \
-    libjpeg-turbo-dev \
-    libpng-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install gd
-
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
+
+# GD is only needed when the app runs, and Stage 3 installs it. This stage
+# used to compile GD with apk just to satisfy Composer's platform check, which
+# broke when Alpine's python3 packages clashed in the composer image
+# (python3-ndbm vs python3). Skipping that one check removes the apk step.
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts --ignore-platform-req=ext-gd
 
 COPY . .
 RUN composer dump-autoload --optimize
@@ -59,7 +56,7 @@ RUN apk add --no-cache \
     opcache
 
 # PHP defaults (2 MB upload / 8 MB POST) are too small for image uploads (5 MB) and PPTX import (20 MB)
-RUN printf "upload_max_filesize=20M\npost_max_size=25M\n" > /usr/local/etc/php/conf.d/uploads.ini
+RUN printf "upload_max_filesize=50M\npost_max_size=55M\n" > /usr/local/etc/php/conf.d/uploads.ini
 
 # Download the standalone ISRG Root X1 CA certificate for TiDB Cloud
 RUN mkdir -p /etc/ssl/certs/tidb \

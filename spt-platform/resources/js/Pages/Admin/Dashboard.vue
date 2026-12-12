@@ -1,107 +1,59 @@
-<!-- resources/js/Pages/Admin/Dashboard.vue -->
+<!-- resources/js/Pages/Admin/Dashboard.vue
+     System overview. Trainee monitoring is the supervisor's job
+     (Supervisor/Trainees), so there is no progress table here. -->
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import AdminPageBanner from '@/Components/AdminPageBanner.vue';
-import { ShieldCheck } from 'lucide-vue-next';
-import { Head, Link } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import StatCard from '@/Components/StatCard.vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Award, BookOpen, ChevronRight, ClipboardList, Lock, RotateCcw, Users } from 'lucide-vue-next';
+import { greetingFor } from '@/greeting';
 
-const props = defineProps({ stats: Object, officers: Array });
-
-const search = ref('');
-const regionFilter = ref('All Police Regions (PRO)');
-
-const regions = computed(() => {
-    const unique = [...new Set(props.officers.map(o => o.region).filter(Boolean))];
-    return ['All Police Regions (PRO)', ...unique];
-});
-
-const filtered = computed(() => {
-    return props.officers.filter(o => {
-        const matchesSearch = !search.value || o.name.toLowerCase().includes(search.value.toLowerCase()) || (o.unit_office || '').toLowerCase().includes(search.value.toLowerCase());
-        const matchesRegion = regionFilter.value === 'All Police Regions (PRO)' || o.region === regionFilter.value;
-        return matchesSearch && matchesRegion;
-    });
-});
+defineProps({ stats: Object });
+const user = usePage().props.auth.user;
 </script>
 
 <template>
-    <Head title="Admin Dashboard" />
+    <Head title="Admin dashboard" />
     <AdminLayout>
-        <AdminPageBanner :icon="ShieldCheck" badge-text="Command Admin Portal • Live Personnel Oversight"
-            title="Admin Command Center"
-            subtitle="Monitor police personnel training progress, configure course modules, and adjust final exam parameters.">
-        </AdminPageBanner>
+        <PageHeader :title="greetingFor(user.role)"
+            description="Manage trainee and staff accounts, course content and platform security. Supervisors monitor training results." />
 
-        <div>
-            <h3 class="font-semibold text-gray-700 mb-3">📈 System Overview</h3>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div class="bg-white rounded-xl border p-5 text-center">
-                    <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-2">👥</div>
-                    <p class="text-xs text-gray-400 uppercase">Active PNP Officers</p>
-                    <p class="text-2xl font-bold">{{ stats.activeOfficers }}</p>
-                </div>
-                <div class="bg-white rounded-xl border p-5 text-center">
-                    <div class="w-10 h-10 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center mx-auto mb-2">📖</div>
-                    <p class="text-xs text-gray-400 uppercase">Courses Published</p>
-                    <p class="text-2xl font-bold">{{ stats.coursesPublished }}</p>
-                </div>
-                <div class="bg-white rounded-xl border p-5 text-center">
-                    <div class="w-10 h-10 bg-yellow-100 text-yellow-600 rounded-full flex items-center justify-center mx-auto mb-2">📋</div>
-                    <p class="text-xs text-gray-400 uppercase">Exam Pass Rate</p>
-                    <p class="text-2xl font-bold">{{ stats.examCompletionRate }}%</p>
-                </div>
-                <div class="bg-white rounded-xl border p-5 text-center">
-                    <div class="w-10 h-10 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-2">🏅</div>
-                    <p class="text-xs text-gray-400 uppercase">Certificates Issued</p>
-                    <p class="text-2xl font-bold">{{ stats.certificatesIssued }}</p>
-                </div>
+        <section aria-labelledby="overview-heading">
+            <h2 id="overview-heading" class="section-title mb-3">Platform overview</h2>
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                <StatCard label="Trainee accounts" :value="stats.traineeAccounts" :icon="Users" tone="blue"
+                    hint="Includes locked accounts" href="/admin/students" />
+                <StatCard label="Courses published" :value="stats.coursesPublished" :icon="BookOpen" tone="purple" href="/admin/courses" />
+                <StatCard label="Final exam pass rate" :value="stats.examPassRate === null ? null : `${stats.examPassRate}%`"
+                    empty="No results yet" :icon="ClipboardList" tone="amber"
+                    :hint="stats.examAttempts ? `${stats.examAttemptsPassed} of ${stats.examAttempts} attempts passed` : 'No final exams taken yet'" />
+                <StatCard label="Certificates issued" :value="stats.certificatesIssued" :icon="Award" tone="green" href="/admin/certificates" />
             </div>
-        </div>
+        </section>
 
-        <div class="bg-white rounded-xl border p-6">
-            <div class="flex justify-between items-start mb-4">
-                <div>
-                    <h3 class="font-semibold flex items-center gap-1">👥 Officer Progress Monitoring</h3>
-                    <p class="text-xs text-gray-500">Real-time monitoring of personnel completion rates, module progress, and exam scores across all units.</p>
-                </div>
-                <div class="flex gap-2">
-                    <input v-model="search" type="text" placeholder="Search officer, rank, station..." class="border rounded-lg px-3 py-1.5 text-sm w-56" />
-                    <select v-model="regionFilter" class="border rounded-lg px-3 py-1.5 text-sm">
-                        <option v-for="r in regions" :key="r" :value="r">{{ r }}</option>
-                    </select>
-                </div>
+        <section aria-labelledby="security-heading">
+            <h2 id="security-heading" class="section-title mb-3">Accounts and security</h2>
+            <div class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
+                <Link :href="route('admin.students.index')" class="card group flex items-center gap-4 p-4 transition-colors hover:border-blue-300 sm:p-5">
+                    <span class="icon-tile tint-red"><Lock :size="18" aria-hidden="true" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-navy-900">Locked accounts</span>
+                        <span class="block text-sm text-slate-600">Review them in Trainee accounts or Staff</span>
+                    </span>
+                    <span class="text-[28px] font-semibold tabular-nums text-navy-900">{{ stats.lockedAccounts }}</span>
+                    <ChevronRight :size="20" class="text-slate-400 group-hover:text-blue-600" aria-hidden="true" />
+                </Link>
+                <Link :href="route('admin.students.index')" class="card group flex items-center gap-4 p-4 transition-colors hover:border-blue-300 sm:p-5">
+                    <span class="icon-tile tint-amber"><RotateCcw :size="18" aria-hidden="true" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-navy-900">Deleted accounts</span>
+                        <span class="block text-sm text-slate-600">Reinstate them in Trainee accounts or Staff</span>
+                    </span>
+                    <span class="text-[28px] font-semibold tabular-nums text-navy-900">{{ stats.deletedAccounts }}</span>
+                    <ChevronRight :size="20" class="text-slate-400 group-hover:text-blue-600" aria-hidden="true" />
+                </Link>
             </div>
-
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-xs text-gray-500 uppercase bg-blue-50">
-                        <th class="py-2 px-3">Officer Personnel</th>
-                        <th class="py-2 px-3">Assigned Unit / Station</th>
-                        <th class="py-2 px-3">Enrolled Course</th>
-                        <th class="py-2 px-3">Modules</th>
-                        <th class="py-2 px-3">Exam Result</th>
-                        <th class="py-2 px-3">Certificate</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="(o, i) in filtered" :key="i" class="border-b last:border-0">
-                        <td class="py-3 px-3 font-medium">{{ o.name }}</td>
-                        <td class="py-3 px-3 text-gray-500">
-                            {{ o.unit_office || '—' }}
-                            <p class="text-xs text-gray-400">{{ o.region }}</p>
-                        </td>
-                        <td class="py-3 px-3">{{ o.course }}</td>
-                        <td class="py-3 px-3"><span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs">{{ o.modules_completed }}</span></td>
-                        <td class="py-3 px-3">
-                            <span :class="o.exam_result.startsWith('Passed') ? 'bg-green-100 text-green-700' : o.exam_result === 'Failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-500'" class="px-2 py-0.5 rounded-full text-xs">{{ o.exam_result }}</span>
-                        </td>
-                        <td class="py-3 px-3">
-                            <span :class="o.certificate_status === 'Issued' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'" class="px-2 py-0.5 rounded-full text-xs">{{ o.certificate_status }}</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        </section>
     </AdminLayout>
 </template>

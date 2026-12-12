@@ -42,6 +42,48 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_wrong_password_and_unknown_email_get_the_same_message(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password'])
+            ->assertSessionHasErrors(['email' => trans('auth.failed')]);
+        $this->post('/login', ['email' => 'nobody@pnp.gov.ph', 'password' => 'wrong-password'])
+            ->assertSessionHasErrors(['email' => trans('auth.failed')]);
+    }
+
+    public function test_five_wrong_passwords_block_sign_in_for_three_minutes(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+        }
+
+        // Blocked even with the right password.
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->travel(2)->minutes();
+        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertGuest();
+
+        $this->travel(2)->minutes(); // 4 minutes after the first failed try
+        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_remember_me_is_not_offered_or_honoured(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => '1']);
+
+        $this->assertAuthenticated();
+        $response->assertCookieMissing(auth()->guard('web')->getRecallerName());
+    }
+
     public function test_users_can_logout(): void
     {
         $user = User::factory()->create();

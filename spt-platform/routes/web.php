@@ -14,8 +14,9 @@ use App\Http\Controllers\Admin\ModuleController as AdminModuleController;
 use App\Http\Controllers\Admin\StudentController as AdminStudentController;
 use App\Http\Controllers\Admin\ExamSettingController as AdminExamSettingController;
 use App\Http\Controllers\Admin\CertificateLogController;
-use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\Supervisor\AnalyticsController;
 use App\Http\Controllers\Supervisor\MonitoringController;
+use App\Http\Controllers\Supervisor\ReminderController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\Admin\LessonController;
 use App\Http\Controllers\Admin\StaffController;
@@ -25,6 +26,8 @@ use App\Http\Controllers\LessonViewController;
 use App\Http\Controllers\LessonQuizController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Supervisor\DashboardController as SupervisorDashboardController;
+use App\Http\Controllers\Admin\TwoFactorResetController;
+use App\Http\Controllers\LegalController;
 
 Route::get('/', function () {
     return redirect('/login');
@@ -33,22 +36,35 @@ Route::get('/', function () {
 Route::get('/dashboard', function () {
     $user = auth()->user();
 
-    if ($user->role === 'admin' && ! request()->has('view')) {
+    // Each account has one role, so staff always go to their own dashboard.
+    if ($user->role === 'admin') {
         return redirect()->route('admin.dashboard');
     }
-    if ($user->role === 'supervisor' && ! request()->has('view')) {
+    if ($user->role === 'supervisor') {
         return redirect()->route('supervisor.dashboard');
     }
 
     return app(DashboardController::class)->index(request());
 })->middleware(['auth', 'verified'])->name('dashboard');
 
-// --- General authenticated routes (trainee + supervisor + admin all use these) ---
+// --- Every signed-in account: profile, notifications, lesson pictures ---
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+
+    // Trainees see these pictures in lessons; staff in the lesson editor and previews.
+    Route::get('/lesson-images/{filename}', [LessonController::class, 'showImage'])
+        ->where('filename', '[0-9a-f\-]{36}\.(jpg|png)')->name('lessons.images.show');
+});
+
+// --- Training: trainees only. Each account has exactly one role, so
+// supervisors and admins can't enroll, take lessons or exams, or hold
+// certificates. ---
+Route::middleware(['auth', 'role:trainee'])->group(function () {
     Route::get('/courses', [CourseController::class, 'index'])->name('courses.index');
     Route::post('/courses/{course}/enroll', [CourseController::class, 'enroll'])->name('courses.enroll');
     Route::post('/courses/{course}/drop', [CourseController::class, 'drop'])->name('courses.drop');
@@ -57,27 +73,33 @@ Route::middleware('auth')->group(function () {
     Route::get('/certificates/{certificate}/download', [CertificateController::class, 'download'])->name('certificates.download');
     Route::get('/certificates/{certificate}/view', [CertificateController::class, 'view'])->name('certificates.view');
 
-    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
-
     Route::get('/exams/{course}', [ExamController::class, 'show'])->name('exams.show');
     Route::post('/exams/{course}', [ExamController::class, 'submit'])->name('exams.submit');
     Route::get('/exams/result/{attempt}', [ExamController::class, 'result'])->name('exams.result');
 
     Route::get('/lessons/{lesson}', [LessonViewController::class, 'show'])->name('lessons.show');
-    Route::get('/lesson-images/{filename}', [LessonController::class, 'showImage'])
-    ->where('filename', '[0-9a-f\-]{36}\.(jpg|png)')->name('lessons.images.show');
-
     Route::get('/lessons/{lesson}/quiz', [LessonQuizController::class, 'show'])->name('lessons.quiz.show');
     Route::post('/lessons/{lesson}/quiz', [LessonQuizController::class, 'submit'])->name('lessons.quiz.submit');
-    
-    Route::get('/lesson-images/{filename}', [LessonController::class, 'showImage'])
-    ->where('filename', '[0-9a-f\-]{36}\.(jpg|png)')->name('lessons.images.show');
-    });
+});
 
 // --- Supervisor routes ---
 Route::middleware(['auth', 'role:supervisor'])->prefix('supervisor')->group(function () {
     Route::get('/dashboard', [SupervisorDashboardController::class, 'index'])->name('supervisor.dashboard');
+
+    // Trainee monitoring belongs to supervisors (statuses from saved records only).
+    Route::get('/trainees', [MonitoringController::class, 'index'])->name('supervisor.trainees.index');
+    Route::get('/trainees/{student}', [MonitoringController::class, 'show'])->name('supervisor.trainees.show');
+    Route::post('/courses/{course}/archive-results', [MonitoringController::class, 'archive'])->name('supervisor.courses.archive-results');
+    Route::get('/analytics', [AnalyticsController::class, 'index'])->name('supervisor.analytics.index');
+    Route::get('/analytics/master-list', [AnalyticsController::class, 'masterList'])->name('supervisor.analytics.master-list');
+    Route::get('/analytics/master-list/export/excel', [AnalyticsController::class, 'masterListExcel'])->name('supervisor.analytics.master-list.excel');
+    Route::get('/analytics/master-list/export/pdf', [AnalyticsController::class, 'masterListPdf'])->name('supervisor.analytics.master-list.pdf');
+
+    // Reminders for trainees with unfinished courses: send now, or export the list.
+    Route::get('/reminders', [ReminderController::class, 'index'])->name('supervisor.reminders.index');
+    Route::post('/reminders/send', [ReminderController::class, 'send'])->name('supervisor.reminders.send');
+    Route::get('/reminders/export/excel', [ReminderController::class, 'excel'])->name('supervisor.reminders.excel');
+    Route::get('/reminders/export/pdf', [ReminderController::class, 'pdf'])->name('supervisor.reminders.pdf');
 });
 
 // --- Admin routes ---
@@ -114,8 +136,6 @@ Route::middleware(['auth', 'role:admin,supervisor'])->prefix('admin')->group(fun
     Route::put('/courses/{course}/exam-settings', [ExamQuestionController::class, 'updateSettings'])->name('admin.exam-settings.settings.update');
     Route::get('/courses/{course}/exam-questions/preview', [ExamQuestionController::class, 'preview'])->name('admin.exam-questions.preview');
 
-    // Read-only detail page, viewable by both roles — see reasoning below
-    Route::get('/students/{student}', [StudentController::class, 'show'])->name('admin.students.show');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
@@ -123,12 +143,28 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/students', [StudentController::class, 'index'])->name('admin.students.index');
     Route::post('/students/{student}/toggle-lock', [StudentController::class, 'toggleLock'])->name('admin.students.toggle-lock');
     Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
+    Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->withTrashed()->name('admin.students.reinstate');
+    Route::delete('/students/{student}/permanently', [StudentController::class, 'erase'])->withTrashed()->name('admin.students.erase');
     Route::get('/certificates', [CertificateLogController::class, 'index'])->name('admin.certificates.index');
-    Route::get('/analytics', [AnalyticsController::class, 'index'])->name('admin.analytics.index');
     Route::get('/staff', [StaffController::class, 'index'])->name('admin.staff.index');
     Route::post('/staff', [StaffController::class, 'store'])->name('admin.staff.store');
     Route::post('/staff/{staff}/toggle-lock', [StaffController::class, 'toggleLock'])->name('admin.staff.toggle-lock');
     Route::delete('/staff/{staff}', [StaffController::class, 'destroy'])->name('admin.staff.destroy');
+    Route::post('/staff/{staff}/reinstate', [StaffController::class, 'reinstate'])->withTrashed()->name('admin.staff.reinstate');
+    Route::delete('/staff/{staff}/permanently', [StaffController::class, 'erase'])->withTrashed()->name('admin.staff.erase');
+
+    // Account recovery
+    Route::post('/users/{user}/reset-two-factor', [TwoFactorResetController::class, 'store'])->name('admin.users.reset-two-factor');
+});
+
+// --- Public legal documents (linked from sign-up and every page footer) ---
+Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
+
+// Accepting the current version (the Access Gate sends users here when needed)
+Route::middleware('auth')->group(function () {
+    Route::get('/legal/accept', [LegalController::class, 'showAccept'])->name('legal.accept');
+    Route::post('/legal/accept', [LegalController::class, 'accept'])->name('legal.accept.store');
 });
 
 // --- Public — no auth, matches the PDF's Certificate Verification screen ---
@@ -136,6 +172,9 @@ Route::get('/verify', function () {
     return Inertia::render('Verify/Index');
 })->name('certificates.verify.form');
 
-Route::get('/verify/{serial}', [CertificateController::class, 'verify'])->name('certificates.verify');
+// Limited per visitor, so the holders' names can't be harvested by stepping
+// through certificate numbers.
+Route::get('/verify/{serial}', [CertificateController::class, 'verify'])
+    ->middleware('throttle:30,1')->name('certificates.verify');
 
 require __DIR__.'/auth.php';

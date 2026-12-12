@@ -43,7 +43,7 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), $this->lockoutSeconds());
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -74,6 +74,12 @@ class LoginRequest extends FormRequest
                 'minutes' => ceil($seconds / 60),
             ]),
         ]);
+    }
+
+    /** How long a run of failed attempts blocks sign-in (config/security.php). */
+    public function lockoutSeconds(): int
+    {
+        return max(1, (int) config('security.login_lockout_minutes', 3)) * 60;
     }
 
     /**

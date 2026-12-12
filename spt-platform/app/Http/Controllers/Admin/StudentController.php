@@ -4,79 +4,72 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Inertia\Inertia;
 use App\Services\AccountLockService;
+use App\Services\DeletedAccounts;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class StudentController extends Controller
 {
-    public function index()
+    /**
+     * Trainee Accounts: account details and security status, so admins can
+     * lock, unlock, reset MFA, delete or reinstate accounts. Training results
+     * are monitored by supervisors (Supervisor\MonitoringController), not here.
+     */
+    public function index(DeletedAccounts $deleted)
     {
-        $trainees = User::where('role', 'trainee')
-            ->with(['enrollments.course', 'certificates', 'moduleCompletions'])
-            ->get();
+        $trainees = User::where("role", "trainee")
+            ->orderBy("last_name")->orderBy("first_name")
+            ->get(["id", "first_name", "last_name", "rank", "email", "unit_office", "region",
+                "is_locked", "email_verified_at", "two_factor_confirmed_at", "created_at"]);
 
-        $students = $trainees->map(function ($trainee) {
-            $totalEnrollments = $trainee->enrollments->count();
-            $completedCourses = $trainee->enrollments->where('status', 'completed')->count();
-            $progressPercent = $totalEnrollments > 0
-                ? round(($completedCourses / $totalEnrollments) * 100)
-                : 0;
-
-            return [
-                'id' => $trainee->id,
-                'name' => $trainee->name,
-                'email' => $trainee->email,
-                'organization' => $trainee->unit_office ?? '—',
-                'courses' => "{$completedCourses}/{$totalEnrollments}",
-                'progress_percent' => $progressPercent,
-                'certificates' => $trainee->certificates->count(),
-                'status' => 'active', // no deactivation concept yet — hardcoded for now
-            ];
-        });
-
-        return Inertia::render('Admin/Students/Index', [
-            'stats' => [
-                'totalStudents' => $trainees->count(),
-                'totalEnrollments' => $trainees->sum(fn ($t) => $t->enrollments->count()),
-                'coursesCompleted' => $trainees->sum(fn ($t) => $t->enrollments->where('status', 'completed')->count()),
-                'avgProgress' => $students->count() > 0 ? round($students->avg('progress_percent')) : 0,
+        return Inertia::render("Admin/Students/Index", [
+            "stats" => [
+                "total" => $trainees->count(),
+                "locked" => $trainees->where("is_locked", true)->count(),
+                "withTwoFactor" => $trainees->whereNotNull("two_factor_confirmed_at")->count(),
             ],
-            'students' => $students->values(),
+            "accounts" => $trainees->map(fn ($t) => [
+                "id" => $t->id,
+                "name" => $t->name,
+                "rank" => $t->rank,
+                "email" => $t->email,
+                "unit_office" => $t->unit_office,
+                "region" => $t->region,
+                "is_locked" => (bool) $t->is_locked,
+                "email_verified" => $t->email_verified_at !== null,
+                "two_factor_enabled" => $t->two_factor_confirmed_at !== null,
+                "joined" => $t->created_at?->format("Y-m-d"),
+            ])->values(),
+            "deleted" => $deleted->rows(User::onlyTrashed()->where("role", "trainee")),
+            "retentionDays" => $deleted->retentionDays(),
         ]);
     }
 
-    public function destroy(User $student)
+    /** Hides the account; it can be reinstated until it is erased. */
+    public function destroy(Request $request, User $student, DeletedAccounts $deleted)
     {
         abort_unless($student->role === 'trainee', 403);
-        $student->delete();
+        $deleted->delete($student, $request->user());
 
         return back();
     }
 
-    public function show(User $student)
+    public function reinstate(Request $request, User $student, DeletedAccounts $deleted)
     {
-        abort_unless($student->role === 'trainee', 403);
+        abort_unless($student->role === 'trainee' && $student->trashed(), 404);
+        $deleted->reinstate($student, $request->user());
 
-        $student->load(['enrollments.course', 'certificates.course', 'examAttempts.course', 'moduleCompletions']);
+        return back();
+    }
 
-        return Inertia::render('Admin/Students/Show', [
-            'student' => $student->only('id', 'first_name', 'last_name', 'rank', 'email', 'unit_office', 'region', 'is_locked'),
-            'enrollments' => $student->enrollments->map(fn ($e) => [
-                'course_title' => $e->course->title,
-                'status' => $e->status,
-            ]),
-            'certificates' => $student->certificates->map(fn ($c) => [
-                'course_title' => $c->course->title,
-                'serial_id' => $c->serial_id,
-                'issued_at' => $c->issued_at->format('Y-m-d'),
-            ]),
-            'examAttempts' => $student->examAttempts->map(fn ($a) => [
-                'course_title' => $a->course->title,
-                'score' => $a->score,
-                'passed' => $a->passed,
-                'date' => $a->created_at->format('Y-m-d'),
-            ]),
-        ]);
+    /** Erases a deleted account now instead of waiting for the retention period. */
+    public function erase(Request $request, User $student, DeletedAccounts $deleted)
+    {
+        abort_unless($student->role === 'trainee' && $student->trashed(), 404);
+        $deleted->erase($student, $request->user());
+
+        return back();
     }
 
     public function toggleLock(User $student, AccountLockService $lockService)
