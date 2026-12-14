@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Lesson;
 use App\Models\LessonProgress;
+use App\Services\LessonAccess;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -27,39 +28,27 @@ class LessonViewController extends Controller
             ->keyBy('lesson_id');
         $isPassed = fn ($lessonId) => (bool) ($progressMap->get($lessonId)?->quiz_passed ?? false);
 
-        // A module unlocks once every lesson (quiz passed) of every module
-        // before it is done. Inside a module a lesson unlocks when the one
-        // before it is passed. Finished modules stay open for review.
-        $earlierModulesDone = true;
-        $unlockedLessonIds = [];
-        $navigator = $modules->map(function ($m, $index) use (&$earlierModulesDone, &$unlockedLessonIds, $isPassed) {
+        $access = LessonAccess::unlocked($modules, $isPassed);
+        $unlockedLessonIds = $access['lessons'];
+        $navigator = $modules->map(function ($m, $index) use ($access, $isPassed) {
             $moduleLessons = $m->lessons->values();
-            $unlocked = $earlierModulesDone;
+            $unlocked = in_array($m->id, $access['modules'], true);
             $passedCount = $moduleLessons->filter(fn ($l) => $isPassed($l->id))->count();
             $completed = $moduleLessons->isNotEmpty() && $passedCount === $moduleLessons->count();
 
             $items = [];
             if ($unlocked) {
-                $items = $moduleLessons->map(function ($l, $i) use ($moduleLessons, $isPassed) {
-                    return [
-                        'id' => $l->id,
-                        'title' => $l->title,
-                        'passed' => $isPassed($l->id),
-                        'unlocked' => $i === 0 || $isPassed($moduleLessons[$i - 1]->id),
-                    ];
-                })->all();
-                foreach ($items as $item) {
-                    if ($item['unlocked']) {
-                        $unlockedLessonIds[] = $item['id'];
-                    }
-                }
+                $items = $moduleLessons->map(fn ($l) => [
+                    'id' => $l->id,
+                    'title' => $l->title,
+                    'passed' => $isPassed($l->id),
+                    'unlocked' => in_array($l->id, $access['lessons'], true),
+                ])->all();
             }
 
             // Where clicking the module should land: the first lesson still to
             // pass, or the first lesson once the module is finished.
             $open = collect($items)->first(fn ($item) => $item['unlocked'] && ! $item['passed']) ?? ($items[0] ?? null);
-
-            $earlierModulesDone = $earlierModulesDone && $passedCount === $moduleLessons->count();
 
             return [
                 'id' => $m->id,

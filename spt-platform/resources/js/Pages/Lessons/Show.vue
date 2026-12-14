@@ -1,6 +1,7 @@
 <!-- resources/js/Pages/Lessons/Show.vue -->
 <script setup>
 import BackLink from '@/Components/BackLink.vue';
+import LessonAssistant from '@/Components/LessonAssistant.vue';
 import LessonContentRenderer from '@/Components/LessonContentRenderer.vue';
 import ModuleNavigator from '@/Components/ModuleNavigator.vue';
 import TraineeLayout from '@/Layouts/TraineeLayout.vue';
@@ -86,5 +87,7 @@ const props = defineProps({
                 </div>
             </div>
         </div>
+
+        <LessonAssistant :key="lesson.id" :lesson-id="lesson.id" />
     </TraineeLayout>
 </template>
