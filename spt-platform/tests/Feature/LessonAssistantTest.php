@@ -88,6 +88,13 @@ class LessonAssistantTest extends TestCase
             ->assertJsonPath('answer', 'I can only help with the lessons you have unlocked in this course.');
     }
 
+    public function test_a_source_copied_with_extra_words_still_counts(): void
+    {
+        $this->gemini(['sources' => ['### what is  AI (the trainee is reading this one)']]);
+
+        $this->ask()->assertOk()->assertExactJson(['answer' => 'An answer.', 'sources' => ['What is AI']]);
+    }
+
     public function test_partly_covered_questions_get_one_answer_and_one_notice(): void
     {
         $this->gemini(['has_other' => true]);

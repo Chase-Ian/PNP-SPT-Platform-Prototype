@@ -8,6 +8,8 @@ use App\Services\GeminiLessonAssistant;
 use App\Services\LessonAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class LessonAssistantController extends Controller
 {
@@ -49,12 +51,10 @@ class LessonAssistantController extends Controller
         }
 
         $unlocked = $lessons->whereIn('id', $unlockedIds);
-        $context = $unlocked->map(fn (Lesson $l) => sprintf(
-            "### %s%s\n%s",
-            $l->title,
-            $l->id === $lesson->id ? ' (the trainee is reading this one)' : '',
-            $this->text($l->content ?? []),
-        ))->implode("\n\n");
+        // Each heading is the bare title, so Gemini can copy it back as a source.
+        $context = $unlocked->map(fn (Lesson $l) => "### {$l->title}\n".$this->text($l->content ?? []))
+            ->implode("\n\n")
+            ."\n\nThe trainee is now reading: {$lesson->title}";
 
         // History stays on the server so the browser can't forge earlier replies.
         $historyKey = "lesson_assistant.{$lesson->id}";
@@ -67,9 +67,15 @@ class LessonAssistantController extends Controller
         }
 
         // Show an answer only if it names a lesson this trainee really has open.
-        $sources = array_values(array_intersect($unlocked->pluck('title')->all(), $result['sources']));
+        $sources = $this->matchTitles($result['sources'], $unlocked->pluck('title')->all());
 
         if (! $result['covered'] || $result['answer'] === '' || $sources === []) {
+            // Says why, without logging what the trainee typed.
+            Log::info('Lesson assistant: question rejected.', [
+                'covered' => $result['covered'],
+                'sources' => $result['sources'],
+            ]);
+
             return response()->json(['answer' => self::OUTSIDE[$result['language']], 'sources' => []]);
         }
 
@@ -84,6 +90,22 @@ class LessonAssistantController extends Controller
         }
 
         return response()->json(['answer' => $answer, 'sources' => $sources]);
+    }
+
+    /**
+     * The lesson titles that Gemini's sources refer to. It doesn't always copy a
+     * title exactly, so case, spacing and words around the title are ignored.
+     *
+     * @param  list<string>  $sources
+     * @param  list<string>  $titles
+     * @return list<string>
+     */
+    private function matchTitles(array $sources, array $titles): array
+    {
+        $plain = fn (string $value) => Str::of($value)->lower()->squish()->toString();
+
+        return array_values(array_filter($titles, fn (string $title) => collect($sources)
+            ->contains(fn (string $source) => str_contains($plain($source), $plain($title)))));
     }
 
     /** The readable text of a lesson's content blocks. */
