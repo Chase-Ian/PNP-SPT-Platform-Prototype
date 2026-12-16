@@ -7,6 +7,7 @@ use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\ExamAttempt;
 use App\Models\User;
+use App\Services\AssistantUsageReport;
 use Inertia\Inertia;
 
 /**
@@ -15,7 +16,7 @@ use Inertia\Inertia;
  */
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(AssistantUsageReport $assistant)
     {
         $totalAttempts = ExamAttempt::count();
         $passedAttempts = ExamAttempt::where('passed', true)->count();
@@ -33,6 +34,7 @@ class DashboardController extends Controller
                 'lockedAccounts' => User::where('is_locked', true)->count(),
                 'deletedAccounts' => User::onlyTrashed()->count(),
             ],
+            'assistant' => $assistant->today(),
         ]);
     }
 }

@@ -10,6 +10,7 @@ use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\AssistantUsageController;
 use App\Http\Controllers\Admin\ModuleController as AdminModuleController;
 use App\Http\Controllers\Admin\StudentController as AdminStudentController;
 use App\Http\Controllers\Admin\ExamSettingController as AdminExamSettingController;
@@ -145,6 +146,7 @@ Route::middleware(['auth', 'role:admin,supervisor'])->prefix('admin')->group(fun
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/assistant-usage', [AssistantUsageController::class, 'index'])->name('admin.assistant-usage');
     Route::get('/students', [StudentController::class, 'index'])->name('admin.students.index');
     Route::post('/students/{student}/toggle-lock', [StudentController::class, 'toggleLock'])->name('admin.students.toggle-lock');
     Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');

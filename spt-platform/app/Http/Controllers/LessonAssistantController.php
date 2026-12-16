@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AssistantUsage;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Services\GeminiLessonAssistant;
@@ -71,6 +72,7 @@ class LessonAssistantController extends Controller
 
         if (! $result['covered'] || $result['answer'] === '' || $sources === []) {
             // Says why, without logging what the trainee typed.
+            AssistantUsage::whereKey($result['usage_id'])->update(['outcome' => 'rejected']);
             Log::info('Lesson assistant: question rejected.', [
                 'covered' => $result['covered'],
                 'sources' => $result['sources'],

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AssistantUsage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +25,7 @@ PROMPT;
 
     /**
      * @param  list<array{question: string, answer: string}>  $history
-     * @return array{covered: bool, has_other: bool, answer: string, language: string, sources: list<string>}|null
+     * @return array{usage_id: int|null, covered: bool, has_other: bool, answer: string, language: string, sources: list<string>}|null
      *         null when Gemini can't be reached or returns something unusable
      */
     public function ask(string $lessons, string $question, array $history = []): ?array
@@ -67,6 +68,7 @@ PROMPT;
                 ]);
         } catch (ConnectionException) {
             Log::warning('Lesson assistant: could not reach Gemini.');
+            $this->record('failed', null);
 
             return null;
         }
@@ -74,24 +76,50 @@ PROMPT;
         if ($response->failed()) {
             // Status only: the body can echo what the trainee typed.
             Log::warning('Lesson assistant: Gemini request failed.', ['status' => $response->status()]);
+            $this->record('failed', $response->status());
 
             return null;
         }
 
         $result = json_decode((string) $response->json('candidates.0.content.parts.0.text'), true);
 
+        // Thinking tokens are billed as output.
+        $prompt = (int) $response->json('usageMetadata.promptTokenCount', 0);
+        $output = (int) $response->json('usageMetadata.candidatesTokenCount', 0)
+            + (int) $response->json('usageMetadata.thoughtsTokenCount', 0);
+
         if (! is_array($result) || ! is_bool($result['covered'] ?? null)) {
             Log::warning('Lesson assistant: unusable Gemini reply.');
+            $this->record('failed', $response->status(), $prompt, $output);
 
             return null;
         }
 
         return [
+            'usage_id' => $this->record('answered', $response->status(), $prompt, $output),
             'covered' => $result['covered'],
             'has_other' => (bool) ($result['has_other'] ?? false),
             'answer' => trim((string) ($result['answer'] ?? '')),
             'language' => ($result['language'] ?? 'en') === 'tl' ? 'tl' : 'en',
             'sources' => array_values(array_filter((array) ($result['sources'] ?? []), 'is_string')),
         ];
+    }
+
+    /** Counts only, never the question or answer. A logging problem must not stop the chat. */
+    private function record(string $outcome, ?int $status, int $prompt = 0, int $output = 0): ?int
+    {
+        try {
+            return AssistantUsage::create([
+                'outcome' => $outcome,
+                'http_status' => $status,
+                'prompt_tokens' => $prompt,
+                'output_tokens' => $output,
+                'model' => (string) config('services.gemini.model'),
+            ])->id;
+        } catch (\Throwable $e) {
+            Log::warning('Lesson assistant: could not record usage.', ['error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 }
