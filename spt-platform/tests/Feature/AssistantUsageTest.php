@@ -32,9 +32,9 @@ class AssistantUsageTest extends TestCase
 
     public function test_only_admins_can_open_the_page(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'supervisor']))->get('/admin/assistant-usage')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => 'trainee']))->get('/admin/assistant-usage')->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/assistant-usage')->assertOk();
+        $this->actingAs(User::factory()->create(['role' => 'supervisor']))->get('/admin/ai-chatbot')->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'trainee']))->get('/admin/ai-chatbot')->assertForbidden();
+        $this->actingAs($this->admin())->get('/admin/ai-chatbot')->assertOk();
     }
 
     public function test_page_and_dashboard_show_counts_tier_and_cost(): void
@@ -45,13 +45,13 @@ class AssistantUsageTest extends TestCase
         $this->usage('rejected', 0, 0);
         $this->usage('failed', 0, 0, 429);
 
-        $this->actingAs($this->admin())->get('/admin/assistant-usage')->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/AssistantUsage')
-            ->where('usage.settings.tier', 'paid')
-            ->where('usage.today.questions', 3)
-            ->where('usage.month.rejected', 1)
-            ->where('usage.month.limitHits', 1)
-            ->where('usage.monthCost', 0.3)); // 1M x $0.10 + 0.5M x $0.40
+        $this->actingAs($this->admin())->get('/admin/ai-chatbot')->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/AiChatbot')
+            ->where('chatbot.settings.tier', 'paid')
+            ->where('chatbot.today.questions', 3)
+            ->where('chatbot.month.rejected', 1)
+            ->where('chatbot.month.limitHits', 1)
+            ->where('chatbot.month.cost', 0.3)); // 1M x $0.10 + 0.5M x $0.40
 
         $this->actingAs($this->admin())->get('/admin/dashboard')->assertInertia(fn (Assert $page) => $page
             ->where('assistant.questions', 3)->where('assistant.dailyLimit', 100));
@@ -62,8 +62,8 @@ class AssistantUsageTest extends TestCase
         config(['services.gemini.tier' => 'free', 'services.gemini.price_input' => '0.10', 'services.gemini.price_output' => '0.40']);
         $this->usage('answered', 1_000_000, 0);
 
-        $this->actingAs($this->admin())->get('/admin/assistant-usage')->assertInertia(fn (Assert $page) => $page
-            ->where('usage.monthCost', 0)->where('usage.monthCostIfPaid', 0.1));
+        $this->actingAs($this->admin())->get('/admin/ai-chatbot')->assertInertia(fn (Assert $page) => $page
+            ->where('chatbot.month.cost', 0)->where('chatbot.month.costIfPaid', 0.1));
     }
 
     public function test_missing_settings_do_not_break_the_page(): void
@@ -71,8 +71,8 @@ class AssistantUsageTest extends TestCase
         config(['services.gemini.tier' => null, 'services.gemini.daily_limit' => null,
             'services.gemini.price_input' => null, 'services.gemini.price_output' => null]);
 
-        $this->actingAs($this->admin())->get('/admin/assistant-usage')->assertInertia(fn (Assert $page) => $page
-            ->where('usage.settings.tier', 'free')->where('usage.settings.dailyLimit', null)->where('usage.monthCostIfPaid', null));
+        $this->actingAs($this->admin())->get('/admin/ai-chatbot')->assertInertia(fn (Assert $page) => $page
+            ->where('chatbot.settings.tier', 'free')->where('chatbot.settings.dailyLimit', null)->where('chatbot.month.costIfPaid', null));
     }
 
     public function test_days_follow_the_pacific_day_google_uses_for_quota(): void

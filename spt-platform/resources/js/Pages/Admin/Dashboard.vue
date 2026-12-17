@@ -36,8 +36,8 @@ const user = usePage().props.auth.user;
         </section>
 
         <section aria-labelledby="assistant-heading">
-            <h2 id="assistant-heading" class="section-title mb-3">AI lesson assistant</h2>
-            <Link :href="route('admin.assistant-usage')" class="card group flex items-center gap-4 p-4 transition-colors hover:border-blue-300 sm:p-5">
+            <h2 id="assistant-heading" class="section-title mb-3">AI chatbot</h2>
+            <Link :href="route('admin.ai-chatbot')" class="card group flex items-center gap-4 p-4 transition-colors hover:border-blue-300 sm:p-5">
                 <span class="icon-tile tint-purple"><Sparkles :size="18" aria-hidden="true" /></span>
                 <span class="min-w-0 flex-1">
                     <span class="block font-semibold text-navy-900">

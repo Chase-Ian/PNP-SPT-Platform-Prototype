@@ -9,8 +9,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Admin\AiChatbotController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Admin\AssistantUsageController;
 use App\Http\Controllers\Admin\ModuleController as AdminModuleController;
 use App\Http\Controllers\Admin\StudentController as AdminStudentController;
 use App\Http\Controllers\Admin\ExamSettingController as AdminExamSettingController;
@@ -146,13 +146,13 @@ Route::middleware(['auth', 'role:admin,supervisor'])->prefix('admin')->group(fun
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
-    Route::get('/assistant-usage', [AssistantUsageController::class, 'index'])->name('admin.assistant-usage');
     Route::get('/students', [StudentController::class, 'index'])->name('admin.students.index');
     Route::post('/students/{student}/toggle-lock', [StudentController::class, 'toggleLock'])->name('admin.students.toggle-lock');
     Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('admin.students.destroy');
     Route::post('/students/{student}/reinstate', [StudentController::class, 'reinstate'])->withTrashed()->name('admin.students.reinstate');
     Route::delete('/students/{student}/permanently', [StudentController::class, 'erase'])->withTrashed()->name('admin.students.erase');
     Route::get('/certificates', [CertificateLogController::class, 'index'])->name('admin.certificates.index');
+    Route::get('/ai-chatbot', [AiChatbotController::class, 'index'])->name('admin.ai-chatbot');
     Route::get('/staff', [StaffController::class, 'index'])->name('admin.staff.index');
     Route::post('/staff', [StaffController::class, 'store'])->name('admin.staff.store');
     Route::post('/staff/{staff}/toggle-lock', [StaffController::class, 'toggleLock'])->name('admin.staff.toggle-lock');
